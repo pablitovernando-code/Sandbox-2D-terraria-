@@ -19,6 +19,7 @@ type GameState = {
   inventory: Inventory;
   selected: number;
   phase: number;
+  animationTime: number;
   cameraX: number;
   cameraY: number;
   pointer: { x: number; y: number };
@@ -104,6 +105,7 @@ function createGame(seed = Math.floor(Math.random() * 900000) + 100000): GameSta
     inventory: { dirt: 28, stone: 14, wood: 12, grass: 4, crystal: 0 },
     selected: 0,
     phase: 1.1,
+    animationTime: 0,
     cameraX: 0,
     cameraY: 0,
     pointer: { x: -100, y: -100 },
@@ -219,12 +221,13 @@ function drawTile(ctx: CanvasRenderingContext2D, tile: number, x: number, y: num
   ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
 }
 
-function drawWorld(ctx: CanvasRenderingContext2D, game: GameState, paused: boolean) {
+function drawWorld(ctx: CanvasRenderingContext2D, game: GameState, paused: boolean, dt: number) {
   const p = game.player;
   const camTargetX = Math.max(0, Math.min(WORLD_W * TILE - VIEW_W, p.x + p.w / 2 - VIEW_W / 2));
   const camTargetY = Math.max(0, Math.min(WORLD_H * TILE - VIEW_H, p.y + p.h / 2 - VIEW_H / 2));
-  game.cameraX += (camTargetX - game.cameraX) * 0.12;
-  game.cameraY += (camTargetY - game.cameraY) * 0.12;
+  const cameraEase = 1 - Math.exp(-8 * Math.min(dt, 0.05));
+  game.cameraX += (camTargetX - game.cameraX) * cameraEase;
+  game.cameraY += (camTargetY - game.cameraY) * cameraEase;
   const camX = Math.floor(game.cameraX);
   const camY = Math.floor(game.cameraY);
   const day = (Math.sin(game.phase) + 1) / 2;
@@ -259,22 +262,27 @@ function drawWorld(ctx: CanvasRenderingContext2D, game: GameState, paused: boole
   // The player is drawn from simple shapes so the world remains very light.
   const px = Math.round(p.x - camX);
   const py = Math.round(p.y - camY);
+  const walking = p.grounded && Math.abs(p.vx) > 8;
+  const stride = walking ? Math.sin(game.animationTime * 13) : 0;
+  const bob = walking ? Math.abs(stride) * 1.5 : Math.sin(game.animationTime * 2.2) * 0.45;
+  const bodyY = py + Math.round(bob);
+  const legSwing = Math.round(stride * 2);
   ctx.fillStyle = "#352d2b";
-  ctx.fillRect(px + 2, py + 1, 11, 10);
+  ctx.fillRect(px + 2, bodyY + 1, 11, 10);
   ctx.fillStyle = "#e2b27d";
-  ctx.fillRect(px + 3, py + 4, 9, 8);
+  ctx.fillRect(px + 3, bodyY + 4, 9, 8);
   ctx.fillStyle = "#573b31";
-  ctx.fillRect(px + 2, py + 1, 11, 4);
-  ctx.fillRect(px + (p.facing > 0 ? 10 : 1), py + 5, 3, 2);
+  ctx.fillRect(px + 2, bodyY + 1, 11, 4);
+  ctx.fillRect(px + (p.facing > 0 ? 10 : 1), bodyY + 5, 3, 2);
   ctx.fillStyle = "#718c58";
-  ctx.fillRect(px + 1, py + 12, 13, 10);
+  ctx.fillRect(px + 1, bodyY + 12, 13, 10);
   ctx.fillStyle = "#c18a57";
-  ctx.fillRect(px + 1, py + 20, 13, 3);
+  ctx.fillRect(px + 1, bodyY + 20, 13, 3);
   ctx.fillStyle = "#3d4d4a";
-  ctx.fillRect(px + 2, py + 23, 5, 6);
-  ctx.fillRect(px + 9, py + 23, 5, 6);
+  ctx.fillRect(px + 2 - legSwing, bodyY + 23 + Math.max(0, legSwing), 5, 6);
+  ctx.fillRect(px + 9 + legSwing, bodyY + 23 + Math.max(0, -legSwing), 5, 6);
   ctx.fillStyle = "#f3e7c9";
-  ctx.fillRect(px + (p.facing > 0 ? 9 : 4), py + 7, 2, 2);
+  ctx.fillRect(px + (p.facing > 0 ? 9 : 4), bodyY + 7, 2, 2);
 
   const pointerX = Math.floor((game.pointer.x + camX) / TILE);
   const pointerY = Math.floor((game.pointer.y + camY) / TILE);
@@ -294,6 +302,7 @@ function drawWorld(ctx: CanvasRenderingContext2D, game: GameState, paused: boole
 }
 
 export function Game() {
+  const shellRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<GameState | null>(null);
   const keysRef = useRef(new Set<string>());
@@ -306,6 +315,7 @@ export function Game() {
   const [showInventory, setShowInventory] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [touchBuildMode, setTouchBuildMode] = useState(false);
+  const [isImmersive, setIsImmersive] = useState(false);
   const [notice, setNotice] = useState("Mundo generado · ¡explora!");
   const [worldSeed, setWorldSeed] = useState(0);
   const [readout, setReadout] = useState({ depth: 0, height: 84 });
@@ -342,6 +352,33 @@ export function Game() {
     if (!game) return;
     flashNotice(saveGame(game) ? "Partida guardada" : "No se pudo guardar en este navegador");
   }, [flashNotice]);
+
+  const toggleFullscreen = useCallback(async () => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    if (isImmersive && document.fullscreenElement !== shell) {
+      setIsImmersive(false);
+      return;
+    }
+    try {
+      if (document.fullscreenElement === shell) {
+        await document.exitFullscreen();
+      } else if (typeof shell.requestFullscreen === "function") {
+        await shell.requestFullscreen();
+      } else {
+        setIsImmersive(true);
+      }
+    } catch {
+      setIsImmersive(true);
+      flashNotice("Modo inmersivo activado");
+    }
+  }, [flashNotice, isImmersive]);
+
+  useEffect(() => {
+    const syncFullscreen = () => setIsImmersive(document.fullscreenElement === shellRef.current);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
 
   const resetWorld = useCallback(() => {
     const fresh = createGame();
@@ -382,6 +419,7 @@ export function Game() {
       const dt = Math.min(0.032, previous ? (now - previous) / 1000 : 0.016);
       previous = now;
       if (!pausedRef.current) {
+        current.animationTime += dt;
         const p = current.player;
         const keys = keysRef.current;
         const horizontal = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
@@ -440,7 +478,7 @@ export function Game() {
         }
         lastHudUpdate = now;
       }
-      drawWorld(ctx, current, pausedRef.current);
+      drawWorld(ctx, current, pausedRef.current, dt);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
@@ -498,7 +536,15 @@ export function Game() {
 
   const getPointer = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { x: ((event.clientX - rect.left) / rect.width) * VIEW_W, y: ((event.clientY - rect.top) / rect.height) * VIEW_H };
+    const scale = Math.min(rect.width / VIEW_W, rect.height / VIEW_H);
+    const renderedWidth = VIEW_W * scale;
+    const renderedHeight = VIEW_H * scale;
+    const offsetX = (rect.width - renderedWidth) / 2;
+    const offsetY = (rect.height - renderedHeight) / 2;
+    return {
+      x: (event.clientX - rect.left - offsetX) / scale,
+      y: (event.clientY - rect.top - offsetY) / scale,
+    };
   };
 
   const onCanvasMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -512,6 +558,7 @@ export function Game() {
     event.preventDefault();
     canvasRef.current?.focus();
     const point = getPointer(event);
+    if (point.x < 0 || point.x > VIEW_W || point.y < 0 || point.y > VIEW_H) return;
     game.pointer = point;
     const tx = Math.floor((point.x + game.cameraX) / TILE);
     const ty = Math.floor((point.y + game.cameraY) / TILE);
@@ -570,13 +617,13 @@ export function Game() {
 
   const activeSlot = slotItems[selected];
   return (
-    <main className={styles.shell}>
+    <main ref={shellRef} className={`${styles.shell} ${isImmersive ? styles.immersive : ""}`}>
       <header className={styles.header}>
         <div className={styles.brand}>
           <div className={styles.brandIcon}>▦</div>
           <div>
             <div className={styles.brandName}>BLOQUE<span> VIVO</span></div>
-            <div className={styles.brandSub}>SANDBOX DE EXPLORACIÓN · PROTOTIPO 0.4</div>
+            <div className={styles.brandSub}>SANDBOX DE EXPLORACIÓN · PROTOTIPO 0.5</div>
           </div>
         </div>
         <div className={styles.headerMeta}>
@@ -586,6 +633,7 @@ export function Game() {
         <div className={styles.actions}>
           <Button size="sm" variant="secondary" onClick={persist}>Guardar</Button>
           <Button size="sm" variant="secondary" onClick={() => setShowHelp(true)}>Ayuda</Button>
+          <Button size="sm" variant="outline" onClick={toggleFullscreen}>{isImmersive ? "Salir pantalla completa" : "Pantalla completa"}</Button>
           <Button size="sm" variant="outline" onClick={() => setPaused((value) => !value)}>{paused ? "Continuar" : "Pausa"}</Button>
         </div>
       </header>
