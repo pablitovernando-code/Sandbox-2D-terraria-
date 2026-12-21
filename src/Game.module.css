@@ -52,6 +52,7 @@
 .blockstone { background: linear-gradient(135deg, #929c93, #596662); }
 .blockwood { background: repeating-linear-gradient(90deg, #785236 0 4px, #b27b4f 4px 7px); }
 .blockgrass { background: linear-gradient(180deg, #9bbb68 0 22%, #6c9854 23% 60%, #79583f 61%); }
+.blockcrystal { background: linear-gradient(135deg, #d2fbdf 0 18%, #65c9d2 19% 48%, #354d70 49% 100%); box-shadow: 0 0 8px rgb(101 201 210 / 30%); }
 .blockpickaxe { background: linear-gradient(135deg, #82999a, #455d5e); }
 .keyHint { color: #a8bb8d; border: 1px solid #64755d; padding: 1px 4px; margin-left: 5px; font-size: 8px; }
 .inventoryPanel { position: absolute; z-index: 20; right: 16px; bottom: 82px; width: min(340px, calc(100% - 32px)); padding: 14px; background: #1b2b2e; border: 1px solid #647766; box-shadow: var(--shadow-lg); }
