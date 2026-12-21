@@ -1,0 +1,16 @@
+.button { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid transparent; border-radius:4px; padding:8px 11px; color:#e7eee7; background:#2b3c3e; font:500 10px "DM Mono",ui-monospace,monospace; cursor:pointer; transition:background 120ms,border-color 120ms,transform 120ms; }
+.button:hover { transform:translateY(-1px); }
+.button:focus-visible { outline:2px solid #a7bd82; outline-offset:2px; }
+.button:disabled { opacity:.45; cursor:not-allowed; }
+.primary { color:#142017; background:#a7bd82; border-color:#b6ca96; }
+.primary:hover { background:#bbce9a; }
+.secondary { color:#e3ebe1; background:#2b3c3e; border-color:#45595a; }
+.secondary:hover { background:#35494a; }
+.outline { color:#dce8df; background:transparent; border-color:#647a70; }
+.outline:hover { background:#293d39; }
+.ghost { color:#a9b9ae; background:transparent; }
+.ghost:hover { background:#2a3d3c; }
+.link { color:#b8cb91; background:transparent; text-decoration:underline; }
+.destructive { color:#fff3ef; background:#9c4e47; border-color:#c76f65; }
+.sm { min-height:31px; padding:6px 9px; }
+.md { min-height:36px; padding:8px 12px; }

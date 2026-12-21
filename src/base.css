@@ -1,0 +1,78 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Silkscreen:wght@400;700&display=swap');
+
+:root {
+  /* Overlay layers */
+  --z-overlay: 400;
+
+  --z-spotlight: 1000; /* Tutorial spotlights/guided help */
+
+  /* System layers */
+  --z-critical: 2000; /* Critical system notifications */
+
+  /* spacing */
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-12: 3rem;
+  --spacing-16: 4rem;
+  --spacing-20: 5rem;
+}
+
+:root {
+  color-scheme: dark;
+  --background: #10191c;
+  --foreground: #e7eee7;
+  --surface: #192528;
+  --surface-foreground: #e7eee7;
+  --sidebar: #142023;
+  --sidebar-foreground: #dce7df;
+  --card: #1d2b2e;
+  --card-foreground: #eff5ed;
+  --popup: #243437;
+  --popup-foreground: #f2f5ee;
+  --primary: #a7bd82;
+  --primary-foreground: #142017;
+  --secondary: #2b3c3e;
+  --secondary-foreground: #e2ebe4;
+  --accent: #d49a5c;
+  --accent-foreground: #20170d;
+  --muted: #263638;
+  --muted-foreground: #9aaba6;
+  --success: #8ebc85;
+  --success-foreground: #102015;
+  --error: #c76f65;
+  --error-foreground: #fff4f1;
+  --warning: #d7ad68;
+  --warning-foreground: #21180b;
+  --info: #79aeb8;
+  --info-foreground: #0e1c20;
+  --info-hover: #8bc0c8;
+  --info-active: #679ba5;
+  --border: #35484a;
+  --font-family-base: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-family-display: "Silkscreen", ui-monospace, monospace;
+  --font-family-monospace: "DM Mono", ui-monospace, monospace;
+  --font-family-cursive: cursive;
+  --shadow: 0 2px 8px rgb(0 0 0 / 22%);
+  --shadow-md: 0 8px 22px rgb(0 0 0 / 28%);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 38%);
+  --shadow-focus: 0 0 0 3px rgb(167 189 130 / 28%);
+  --radius-sm: 3px;
+  --radius: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-full: 9999px;
+  --animation-duration-fast: 120ms;
+  --animation-duration-normal: 220ms;
+  --animation-duration-slow: 380ms;
+  --chart-color-1: #a7bd82;
+  --chart-color-2: #d49a5c;
+  --chart-color-3: #79aeb8;
+  --chart-color-4: #b48baf;
+  --chart-color-5: #c76f65;
+}
+
+.dark {}

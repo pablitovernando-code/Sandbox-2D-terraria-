@@ -1,0 +1,489 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "./Button";
+import styles from "./Game.module.css";
+
+const TILE = 24;
+const WORLD_W = 220;
+const WORLD_H = 84;
+const VIEW_W = 960;
+const VIEW_H = 540;
+const SAVE_KEY = "sandbox-2d-save-v1";
+
+type Inventory = { dirt: number; stone: number; wood: number; grass: number };
+type Player = { x: number; y: number; vx: number; vy: number; w: number; h: number; grounded: boolean; facing: number };
+type GameState = {
+  seed: number;
+  tiles: number[][];
+  surface: number[];
+  player: Player;
+  inventory: Inventory;
+  selected: number;
+  phase: number;
+  cameraX: number;
+  cameraY: number;
+  pointer: { x: number; y: number };
+  lastSave: number;
+};
+
+const slotItems = [
+  { key: "dirt", label: "Tierra", short: "TI", tile: 2 },
+  { key: "stone", label: "Piedra", short: "PI", tile: 3 },
+  { key: "wood", label: "Madera", short: "MA", tile: 4 },
+  { key: "grass", label: "Césped", short: "CE", tile: 1 },
+  { key: "pickaxe", label: "Pico", short: "✦", tile: 0 },
+] as const;
+
+function randomAt(x: number, y: number, seed: number) {
+  const value = Math.sin(x * 127.1 + y * 311.7 + seed * 0.013) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+function makeWorld(seed: number) {
+  const tiles = Array.from({ length: WORLD_H }, () => Array<number>(WORLD_W).fill(0));
+  const surface: number[] = [];
+  for (let x = 0; x < WORLD_W; x += 1) {
+    const height = Math.max(19, Math.min(37, Math.floor(27 + Math.sin(x * 0.045) * 3.2 + Math.sin(x * 0.014 + seed) * 4.5 + (randomAt(x, 0, seed) - 0.5) * 2.2)));
+    surface[x] = height;
+    for (let y = height; y < WORLD_H; y += 1) {
+      tiles[y][x] = y === height ? 1 : y < height + 5 ? 2 : 3;
+    }
+  }
+
+  // Broad, winding underground pockets keep the first world easy to read.
+  for (let i = 0; i < 48; i += 1) {
+    const cx = 10 + Math.floor(randomAt(i, 3, seed) * (WORLD_W - 20));
+    const cy = surface[cx] + 9 + Math.floor(randomAt(i, 7, seed) * 30);
+    const rx = 2 + Math.floor(randomAt(i, 11, seed) * 5);
+    const ry = 2 + Math.floor(randomAt(i, 13, seed) * 3);
+    for (let y = Math.max(1, cy - ry); y <= Math.min(WORLD_H - 2, cy + ry); y += 1) {
+      for (let x = Math.max(1, cx - rx); x <= Math.min(WORLD_W - 2, cx + rx); x += 1) {
+        const dx = (x - cx) / rx;
+        const dy = (y - cy) / ry;
+        if (dx * dx + dy * dy < 1) tiles[y][x] = 0;
+      }
+    }
+  }
+
+  // Small groves of trees, spaced so the player can move between them.
+  for (let x = 7; x < WORLD_W - 6; x += 7 + Math.floor(randomAt(x, 19, seed) * 8)) {
+    if (randomAt(x, 23, seed) < 0.42) continue;
+    const ground = surface[x];
+    const trunkHeight = 3 + Math.floor(randomAt(x, 29, seed) * 3);
+    for (let h = 1; h <= trunkHeight; h += 1) tiles[ground - h][x] = 4;
+    const crownY = ground - trunkHeight;
+    for (let dy = -2; dy <= 1; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        if (Math.abs(dx) + Math.abs(dy) < 4 && tiles[crownY + dy]?.[x + dx] === 0) tiles[crownY + dy][x + dx] = 5;
+      }
+    }
+  }
+  return { tiles, surface };
+}
+
+function createGame(seed = Math.floor(Math.random() * 900000) + 100000): GameState {
+  const { tiles, surface } = makeWorld(seed);
+  const spawnX = 9 * TILE;
+  return {
+    seed,
+    tiles,
+    surface,
+    player: { x: spawnX, y: surface[9] * TILE - 31, vx: 0, vy: 0, w: 15, h: 29, grounded: false, facing: 1 },
+    inventory: { dirt: 28, stone: 14, wood: 12, grass: 4 },
+    selected: 0,
+    phase: 1.1,
+    cameraX: 0,
+    cameraY: 0,
+    pointer: { x: -100, y: -100 },
+    lastSave: Date.now(),
+  };
+}
+
+function loadGame(): GameState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { seed?: number; tiles?: number[][]; player?: Partial<Player>; inventory?: Inventory; selected?: number; phase?: number };
+    if (!saved.seed || !Array.isArray(saved.tiles) || saved.tiles.length !== WORLD_H || !saved.player || typeof saved.player.x !== "number") return null;
+    const base = createGame(saved.seed);
+    if (saved.tiles.some((row) => !Array.isArray(row) || row.length !== WORLD_W)) return null;
+    base.tiles = saved.tiles;
+    base.player = { ...base.player, ...saved.player };
+    base.inventory = { ...base.inventory, ...saved.inventory };
+    base.selected = Math.max(0, Math.min(4, saved.selected ?? 0));
+    base.phase = saved.phase ?? base.phase;
+    return base;
+  } catch {
+    return null;
+  }
+}
+
+function saveGame(game: GameState) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: game.seed, tiles: game.tiles, player: game.player, inventory: game.inventory, selected: game.selected, phase: game.phase }));
+    game.lastSave = Date.now();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function tileAt(game: GameState, tx: number, ty: number) {
+  if (tx < 0 || tx >= WORLD_W || ty >= WORLD_H) return 3;
+  if (ty < 0) return 0;
+  return game.tiles[ty]?.[tx] ?? 0;
+}
+
+function collides(game: GameState, x: number, y: number) {
+  const left = Math.floor(x / TILE);
+  const right = Math.floor((x + game.player.w - 1) / TILE);
+  const top = Math.floor(y / TILE);
+  const bottom = Math.floor((y + game.player.h - 1) / TILE);
+  for (let ty = top; ty <= bottom; ty += 1) {
+    for (let tx = left; tx <= right; tx += 1) {
+      const tile = tileAt(game, tx, ty);
+      if (tile >= 1 && tile <= 4) return true;
+    }
+  }
+  return false;
+}
+
+function drawTile(ctx: CanvasRenderingContext2D, tile: number, x: number, y: number, seed: number, tx: number, ty: number) {
+  const colors: Record<number, string> = { 1: "#6e9954", 2: "#806047", 3: "#66716e", 4: "#9b704b", 5: "#4e8050" };
+  ctx.fillStyle = colors[tile] || "transparent";
+  ctx.fillRect(x, y, TILE, TILE);
+  if (tile === 1) {
+    ctx.fillStyle = "#9abb68";
+    ctx.fillRect(x, y, TILE, 4);
+    ctx.fillStyle = "#567d43";
+    ctx.fillRect(x, y + TILE - 3, TILE, 3);
+  } else if (tile === 2) {
+    ctx.fillStyle = "#a77b54";
+    ctx.fillRect(x + 4 + randomAt(tx, ty, seed) * 10, y + 7, 3, 2);
+    ctx.fillRect(x + 13, y + 16 + randomAt(ty, tx, seed) * 3, 2, 2);
+  } else if (tile === 3) {
+    ctx.fillStyle = "#89938b";
+    ctx.fillRect(x + 5, y + 6, 5, 2);
+    ctx.fillRect(x + 14, y + 15, 4, 2);
+    ctx.fillStyle = "#505d5b";
+    ctx.fillRect(x + 2, y + 21, 8, 2);
+  } else if (tile === 4) {
+    ctx.fillStyle = "#c08a57";
+    ctx.fillRect(x + 5, y, 3, TILE);
+    ctx.fillStyle = "#704d37";
+    ctx.fillRect(x + 17, y, 2, TILE);
+  } else if (tile === 5) {
+    ctx.fillStyle = "#75a45b";
+    ctx.fillRect(x + 4, y + 4, 7, 5);
+    ctx.fillRect(x + 14, y + 13, 6, 5);
+  }
+  ctx.strokeStyle = "rgb(10 20 18 / 12%)";
+  ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+}
+
+function drawWorld(ctx: CanvasRenderingContext2D, game: GameState, paused: boolean) {
+  const p = game.player;
+  const camTargetX = Math.max(0, Math.min(WORLD_W * TILE - VIEW_W, p.x + p.w / 2 - VIEW_W / 2));
+  const camTargetY = Math.max(0, Math.min(WORLD_H * TILE - VIEW_H, p.y + p.h / 2 - VIEW_H / 2));
+  game.cameraX += (camTargetX - game.cameraX) * 0.12;
+  game.cameraY += (camTargetY - game.cameraY) * 0.12;
+  const camX = Math.floor(game.cameraX);
+  const camY = Math.floor(game.cameraY);
+  const day = (Math.sin(game.phase) + 1) / 2;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  sky.addColorStop(0, day > 0.35 ? "#75a9b5" : "#172a43");
+  sky.addColorStop(1, day > 0.35 ? "#c3c28f" : "#34465b");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  // Distant low-poly hills add depth without image assets.
+  ctx.fillStyle = day > 0.35 ? "#62816d" : "#263d49";
+  ctx.beginPath();
+  ctx.moveTo(0, VIEW_H * 0.66 - camY * 0.05);
+  for (let x = 0; x <= VIEW_W + 80; x += 80) ctx.lineTo(x, VIEW_H * 0.54 + Math.sin((x + camX * 0.18) * 0.009) * 30 - camY * 0.05);
+  ctx.lineTo(VIEW_W, VIEW_H);
+  ctx.lineTo(0, VIEW_H);
+  ctx.closePath();
+  ctx.fill();
+
+  const startX = Math.max(0, Math.floor(camX / TILE) - 1);
+  const endX = Math.min(WORLD_W - 1, Math.ceil((camX + VIEW_W) / TILE) + 1);
+  const startY = Math.max(0, Math.floor(camY / TILE) - 1);
+  const endY = Math.min(WORLD_H - 1, Math.ceil((camY + VIEW_H) / TILE) + 1);
+  for (let ty = startY; ty <= endY; ty += 1) {
+    for (let tx = startX; tx <= endX; tx += 1) {
+      const tile = game.tiles[ty][tx];
+      if (tile) drawTile(ctx, tile, tx * TILE - camX, ty * TILE - camY, game.seed, tx, ty);
+    }
+  }
+
+  // The player is drawn from simple shapes so the world remains very light.
+  const px = Math.round(p.x - camX);
+  const py = Math.round(p.y - camY);
+  ctx.fillStyle = "#352d2b";
+  ctx.fillRect(px + 2, py + 1, 11, 10);
+  ctx.fillStyle = "#e2b27d";
+  ctx.fillRect(px + 3, py + 4, 9, 8);
+  ctx.fillStyle = "#573b31";
+  ctx.fillRect(px + 2, py + 1, 11, 4);
+  ctx.fillRect(px + (p.facing > 0 ? 10 : 1), py + 5, 3, 2);
+  ctx.fillStyle = "#718c58";
+  ctx.fillRect(px + 1, py + 12, 13, 10);
+  ctx.fillStyle = "#c18a57";
+  ctx.fillRect(px + 1, py + 20, 13, 3);
+  ctx.fillStyle = "#3d4d4a";
+  ctx.fillRect(px + 2, py + 23, 5, 6);
+  ctx.fillRect(px + 9, py + 23, 5, 6);
+  ctx.fillStyle = "#f3e7c9";
+  ctx.fillRect(px + (p.facing > 0 ? 9 : 4), py + 7, 2, 2);
+
+  const pointerX = Math.floor((game.pointer.x + camX) / TILE);
+  const pointerY = Math.floor((game.pointer.y + camY) / TILE);
+  if (game.pointer.x >= 0 && game.pointer.y >= 0 && Math.abs(pointerX * TILE - p.x) < TILE * 7 && Math.abs(pointerY * TILE - p.y) < TILE * 7) {
+    ctx.strokeStyle = "#f4d18d";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pointerX * TILE - camX + 1, pointerY * TILE - camY + 1, TILE - 2, TILE - 2);
+  }
+
+  const shade = 0.08 + (1 - day) * 0.43;
+  ctx.fillStyle = `rgba(9, 18, 30, ${shade})`;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  if (paused) {
+    ctx.fillStyle = "rgb(8 14 17 / 30%)";
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+export function Game() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gameRef = useRef<GameState | null>(null);
+  const keysRef = useRef(new Set<string>());
+  const [inventory, setInventory] = useState<Inventory>({ dirt: 28, stone: 14, wood: 12, grass: 4 });
+  const [selected, setSelected] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [showInventory, setShowInventory] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [notice, setNotice] = useState("Mundo generado · ¡explora!");
+  const [worldSeed, setWorldSeed] = useState(0);
+
+  const flashNotice = useCallback((message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2100);
+  }, []);
+
+  const persist = useCallback(() => {
+    const game = gameRef.current;
+    if (!game) return;
+    flashNotice(saveGame(game) ? "Partida guardada" : "No se pudo guardar en este navegador");
+  }, [flashNotice]);
+
+  const resetWorld = useCallback(() => {
+    const fresh = createGame();
+    gameRef.current = fresh;
+    setWorldSeed(fresh.seed);
+    setInventory({ ...fresh.inventory });
+    setSelected(0);
+    setPaused(false);
+    setShowInventory(false);
+    localStorage.removeItem(SAVE_KEY);
+    flashNotice("Nuevo mundo preparado");
+  }, [flashNotice]);
+
+  useEffect(() => {
+    const loaded = loadGame();
+    const game = loaded || createGame();
+    gameRef.current = game;
+    setInventory({ ...game.inventory });
+    setSelected(game.selected);
+    setWorldSeed(game.seed);
+    if (loaded) setNotice("Partida recuperada");
+
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d", { alpha: false });
+    if (!canvas || !ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    let frame = 0;
+    let previous = 0;
+    const loop = (now: number) => {
+      const current = gameRef.current;
+      if (!current) return;
+      const dt = Math.min(0.032, previous ? (now - previous) / 1000 : 0.016);
+      previous = now;
+      if (!paused) {
+        const p = current.player;
+        const keys = keysRef.current;
+        const horizontal = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+        p.vx = horizontal * 190;
+        if (horizontal) p.facing = horizontal;
+        if ((keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW")) && p.grounded) {
+          p.vy = -345;
+          p.grounded = false;
+        }
+        const oldX = p.x;
+        p.x += p.vx * dt;
+        if (collides(current, p.x, p.y)) p.x = oldX;
+        p.vy = Math.min(620, p.vy + 820 * dt);
+        const oldY = p.y;
+        p.y += p.vy * dt;
+        p.grounded = false;
+        if (collides(current, p.x, p.y)) {
+          if (p.vy > 0) {
+            p.y = Math.floor((p.y + p.h) / TILE) * TILE - p.h;
+            p.grounded = true;
+          } else if (p.vy < 0) {
+            p.y = Math.floor(p.y / TILE + 1) * TILE;
+          }
+          p.vy = 0;
+        }
+        if (p.y > WORLD_H * TILE) {
+          p.x = 9 * TILE;
+          p.y = current.surface[9] * TILE - p.h;
+          p.vy = 0;
+        }
+        if (Math.abs(p.y - oldY) < 0.1 && p.vy === 0) p.grounded = collides(current, p.x, p.y + 2);
+        current.phase += dt * 0.035;
+        if (Date.now() - current.lastSave > 12000) saveGame(current);
+      }
+      drawWorld(ctx, current, paused);
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [paused]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(event.code)) event.preventDefault();
+      keysRef.current.add(event.code);
+      if (event.repeat) return;
+      if (event.code === "KeyE") setShowInventory((value) => !value);
+      if (event.code === "Escape") {
+        setPaused((value) => !value);
+        setShowInventory(false);
+        setShowHelp(false);
+      }
+      if (event.code.startsWith("Digit")) {
+        const index = Number(event.code.slice(5)) - 1;
+        if (index >= 0 && index < slotItems.length) {
+          setSelected(index);
+          if (gameRef.current) gameRef.current.selected = index;
+        }
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => keysRef.current.delete(event.code);
+    const onBlur = () => keysRef.current.clear();
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  const getPointer = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: ((event.clientX - rect.left) / rect.width) * VIEW_W, y: ((event.clientY - rect.top) / rect.height) * VIEW_H };
+  };
+
+  const onCanvasMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const game = gameRef.current;
+    if (game) game.pointer = getPointer(event);
+  };
+
+  const onCanvasDown = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const game = gameRef.current;
+    if (!game || paused) return;
+    event.preventDefault();
+    canvasRef.current?.focus();
+    const point = getPointer(event);
+    game.pointer = point;
+    const tx = Math.floor((point.x + game.cameraX) / TILE);
+    const ty = Math.floor((point.y + game.cameraY) / TILE);
+    const distance = Math.hypot(tx * TILE + TILE / 2 - game.player.x, ty * TILE + TILE / 2 - game.player.y);
+    if (distance > TILE * 7 || ty < 0 || ty >= WORLD_H || tx < 0 || tx >= WORLD_W) return;
+    if (event.button === 0) {
+      const tile = game.tiles[ty][tx];
+      if (tile === 0) return;
+      game.tiles[ty][tx] = 0;
+      const item = tile === 1 ? "grass" : tile === 2 ? "dirt" : tile === 3 ? "stone" : "wood";
+      game.inventory[item] += 1;
+      setInventory({ ...game.inventory });
+      flashNotice(`+1 ${item === "grass" ? "césped" : item === "dirt" ? "tierra" : item === "stone" ? "piedra" : "madera"}`);
+    } else if (event.button === 2) {
+      const slot = slotItems[game.selected];
+      if (slot.key === "pickaxe") return;
+      const itemKey = slot.key as keyof Inventory;
+      const available = game.inventory[itemKey];
+      if (available < 1 || game.tiles[ty][tx] !== 0) return;
+      if (collides(game, tx * TILE, ty * TILE)) return;
+      game.tiles[ty][tx] = slot.tile;
+      game.inventory[itemKey] = available - 1;
+      setInventory({ ...game.inventory });
+    }
+  };
+
+  const chooseSlot = (index: number) => {
+    setSelected(index);
+    if (gameRef.current) gameRef.current.selected = index;
+  };
+
+  const activeSlot = slotItems[selected];
+  const depth = gameRef.current ? Math.max(0, Math.floor(gameRef.current.player.y / TILE) - (gameRef.current.surface[Math.max(0, Math.min(WORLD_W - 1, Math.floor(gameRef.current.player.x / TILE)))] || 0)) : 0;
+
+  return (
+    <main className={styles.shell}>
+      <header className={styles.header}>
+        <div className={styles.brand}>
+          <div className={styles.brandIcon}>▦</div>
+          <div>
+            <div className={styles.brandName}>BLOQUE<span> VIVO</span></div>
+            <div className={styles.brandSub}>SANDBOX DE EXPLORACIÓN · PROTOTIPO 0.1</div>
+          </div>
+        </div>
+        <div className={styles.headerMeta}>
+          <span className={styles.seedTag}>SEMILLA {worldSeed || "..."}</span>
+          <span className={styles.statusDot}>● MUNDO ACTIVO</span>
+        </div>
+        <div className={styles.actions}>
+          <Button size="sm" variant="secondary" onClick={persist}>Guardar</Button>
+          <Button size="sm" variant="secondary" onClick={() => setShowHelp(true)}>Ayuda</Button>
+          <Button size="sm" variant="outline" onClick={() => setPaused((value) => !value)}>{paused ? "Continuar" : "Pausa"}</Button>
+        </div>
+      </header>
+
+      <section className={styles.gamePanel}>
+        <div className={styles.panelTop}>
+          <div className={styles.panelTitle}><span className={styles.pulseMark}>◆</span> EXPLORANDO <span className={styles.panelDivider}>/</span> BOSQUE ANTIGUO</div>
+          <div className={styles.readouts}><span>CAPA <b>{depth > 8 ? "SUBSUELO" : "SUPERFICIE"}</b></span><i /> <span>ALTURA <b>{Math.max(0, 84 - Math.floor((gameRef.current?.player.y || 0) / TILE))} m</b></span></div>
+        </div>
+        <div className={styles.canvasWrap}>
+          <canvas ref={canvasRef} width={VIEW_W} height={VIEW_H} className={styles.canvas} tabIndex={0} onMouseMove={onCanvasMove} onMouseDown={onCanvasDown} onContextMenu={(event) => event.preventDefault()} aria-label="Mundo de juego 2D" />
+          {notice && <div className={styles.notice}>{notice}</div>}
+          <div className={styles.sceneLabel}><span>◈</span> ZONA EXPLORADA</div>
+          {paused && <div className={styles.overlay}><div className={styles.dialog}><div className={styles.dialogEyebrow}>ESTADO DEL MUNDO</div><h2>Partida en pausa</h2><p>El mundo espera. Cuando estés listo, continúa tu exploración.</p><Button onClick={() => setPaused(false)}>Volver al mundo</Button></div></div>}
+          {showHelp && <div className={styles.overlay}><div className={styles.dialog}><div className={styles.dialogEyebrow}>GUÍA RÁPIDA</div><h2>Cómo jugar</h2><div className={styles.helpRows}><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><b>Moverse</b><span><kbd>ESPACIO</kbd> / <kbd>W</kbd></span><b>Saltar</b><span><kbd>RATÓN IZQ.</kbd></span><b>Excavar bloques</b><span><kbd>RATÓN DER.</kbd></span><b>Colocar bloque</b><span><kbd>1</kbd> a <kbd>5</kbd></span><b>Elegir objeto</b><span><kbd>E</kbd></span><b>Inventario</b><span><kbd>ESC</kbd></span><b>Pausa</b></div><p>Acércate a un bloque para minarlo. El mundo se guarda en este navegador.</p><Button onClick={() => setShowHelp(false)}>Entendido</Button></div></div>}
+        </div>
+        <div className={styles.bottomBar}>
+          <div className={styles.playerStatus}><span className={styles.statusIcon}>✦</span><div><b>EXPLORADOR</b><small>Sin prisa. Descubre.</small></div></div>
+          <div className={styles.hotbar} aria-label="Barra rápida">
+            {slotItems.map((slot, index) => (
+              <button key={slot.key} type="button" className={`${styles.slot} ${selected === index ? styles.slotActive : ""}`} onClick={() => chooseSlot(index)} aria-label={`${slot.label}, ${index + 1}`}>
+                <span className={styles.slotNumber}>{index + 1}</span><span className={`${styles.blockIcon} ${styles[`block${slot.key}`]}`}>{slot.short}</span><b>{slot.key === "pickaxe" ? "∞" : inventory[slot.key]}</b>
+              </button>
+            ))}
+          </div>
+          <Button size="sm" variant="secondary" onClick={() => setShowInventory((value) => !value)}>{showInventory ? "Cerrar" : "Inventario"} <span className={styles.keyHint}>E</span></Button>
+        </div>
+        {showInventory && <div className={styles.inventoryPanel}><div className={styles.inventoryHead}><div><b>MOCHILA</b><small>Recursos recogidos</small></div><Button size="sm" variant="ghost" onClick={() => setShowInventory(false)}>✕</Button></div><div className={styles.inventoryGrid}>{slotItems.slice(0, 4).map((slot, index) => <button key={slot.key} className={styles.inventoryItem} onClick={() => { chooseSlot(index); setShowInventory(false); }}><span className={`${styles.blockIcon} ${styles[`block${slot.key}`]}`}>{slot.short}</span><span><b>{slot.label}</b><small>{inventory[slot.key as keyof Inventory]} unidades</small></span><strong>{inventory[slot.key as keyof Inventory]}</strong></button>)}</div></div>}
+      </section>
+
+      <footer className={styles.footer}>
+        <div><span className={styles.footerDot} /> <b>LISTO PARA EXPLORAR</b><span className={styles.footerSep}>·</span> Clic para excavar · Clic derecho para construir</div>
+        <div className={styles.selectedReadout}>SELECCIÓN <b>{activeSlot.label.toUpperCase()}</b></div>
+      </footer>
+      <div className={styles.resetLine}><span>PROTOTIPO EXPERIMENTAL · GUARDADO LOCAL AUTOMÁTICO</span><Button variant="ghost" size="sm" onClick={() => { if (window.confirm("¿Crear un mundo nuevo? La partida guardada actual se sustituirá.")) resetWorld(); }}>Generar otro mundo ↗</Button></div>
+    </main>
+  );
+}
