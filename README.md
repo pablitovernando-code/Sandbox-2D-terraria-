@@ -38,4 +38,4 @@ La partida se guarda en el almacenamiento local del navegador. La vista previa d
 
 ## Estado
 
-Versión 0.1 — primera demo funcional en desarrollo. Todavía no está publicada como juego de producción.
+Versión 0.5 — demo funcional en desarrollo.
