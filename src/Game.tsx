@@ -299,11 +299,13 @@ export function Game() {
   const keysRef = useRef(new Set<string>());
   const pausedRef = useRef(false);
   const noticeTimerRef = useRef<number | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
   const [inventory, setInventory] = useState<Inventory>({ dirt: 28, stone: 14, wood: 12, grass: 4, crystal: 0 });
   const [selected, setSelected] = useState(0);
   const [paused, setPaused] = useState(false);
   const [showInventory, setShowInventory] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [touchBuildMode, setTouchBuildMode] = useState(false);
   const [notice, setNotice] = useState("Mundo generado · ¡explora!");
   const [worldSeed, setWorldSeed] = useState(0);
   const [readout, setReadout] = useState({ depth: 0, height: 84 });
@@ -323,6 +325,16 @@ export function Game() {
 
   useEffect(() => () => {
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+  }, []);
+
+  const queueSave = useCallback(() => {
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      const game = gameRef.current;
+      if (game) saveGame(game);
+      saveTimerRef.current = null;
+    }, 350);
   }, []);
 
   const persist = useCallback(() => {
@@ -462,32 +474,39 @@ export function Game() {
     const onVisibilityChange = () => {
       if (document.hidden) {
         keysRef.current.clear();
+        if (gameRef.current) saveGame(gameRef.current);
         setPaused(true);
       }
+    };
+    const onPageHide = () => {
+      keysRef.current.clear();
+      if (gameRef.current) saveGame(gameRef.current);
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 
-  const getPointer = (event: React.MouseEvent<HTMLCanvasElement>) => {
+  const getPointer = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: ((event.clientX - rect.left) / rect.width) * VIEW_W, y: ((event.clientY - rect.top) / rect.height) * VIEW_H };
   };
 
-  const onCanvasMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
+  const onCanvasMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const game = gameRef.current;
     if (game) game.pointer = getPointer(event);
   };
 
-  const onCanvasDown = (event: React.MouseEvent<HTMLCanvasElement>) => {
+  const onCanvasDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const game = gameRef.current;
     if (!game || paused) return;
     event.preventDefault();
@@ -500,7 +519,8 @@ export function Game() {
     const playerCenterY = game.player.y + game.player.h / 2;
     const distance = Math.hypot(tx * TILE + TILE / 2 - playerCenterX, ty * TILE + TILE / 2 - playerCenterY);
     if (distance > TILE * 7 || ty < 0 || ty >= WORLD_H || tx < 0 || tx >= WORLD_W) return;
-    if (event.button === 0) {
+    const shouldBuild = event.button === 2 || (event.pointerType === "touch" && touchBuildMode);
+    if (!shouldBuild) {
       const tile = game.tiles[ty][tx];
       if (tile === 0) return;
       game.tiles[ty][tx] = 0;
@@ -509,10 +529,11 @@ export function Game() {
         game.inventory[item] += 1;
         setInventory({ ...game.inventory });
         flashNotice(item === "crystal" ? "+1 cristal de eco" : `+1 ${item === "grass" ? "césped" : item === "dirt" ? "tierra" : item === "stone" ? "piedra" : "madera"}`);
+        queueSave();
       } else {
         flashNotice("Hoja retirada");
       }
-    } else if (event.button === 2) {
+    } else {
       const slot = slotItems[game.selected];
       if (slot.key === "pickaxe") return;
       const itemKey = slot.key as keyof Inventory;
@@ -526,7 +547,20 @@ export function Game() {
       game.tiles[ty][tx] = slot.tile;
       game.inventory[itemKey] = available - 1;
       setInventory({ ...game.inventory });
+      queueSave();
     }
+  };
+
+  const pressTouchKey = (code: string) => (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic and cancelled pointers cannot be captured. */ }
+    keysRef.current.add(code);
+    if (code === "Space" && !pausedRef.current && gameRef.current) gameRef.current.player.jumpBuffer = 0.14;
+  };
+
+  const releaseTouchKey = (code: string) => (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    keysRef.current.delete(code);
   };
 
   const chooseSlot = (index: number) => {
@@ -542,7 +576,7 @@ export function Game() {
           <div className={styles.brandIcon}>▦</div>
           <div>
             <div className={styles.brandName}>BLOQUE<span> VIVO</span></div>
-            <div className={styles.brandSub}>SANDBOX DE EXPLORACIÓN · PROTOTIPO 0.2</div>
+            <div className={styles.brandSub}>SANDBOX DE EXPLORACIÓN · PROTOTIPO 0.4</div>
           </div>
         </div>
         <div className={styles.headerMeta}>
@@ -562,11 +596,21 @@ export function Game() {
           <div className={styles.readouts}><span>CAPA <b>{readout.depth > 8 ? "SUBSUELO" : "SUPERFICIE"}</b></span><i /> <span>ALTURA <b>{readout.height} m</b></span></div>
         </div>
         <div className={styles.canvasWrap}>
-          <canvas ref={canvasRef} width={VIEW_W} height={VIEW_H} className={styles.canvas} tabIndex={0} onMouseMove={onCanvasMove} onMouseDown={onCanvasDown} onContextMenu={(event) => event.preventDefault()} aria-label="Mundo de juego 2D" />
+          <canvas ref={canvasRef} width={VIEW_W} height={VIEW_H} className={styles.canvas} tabIndex={0} onPointerMove={onCanvasMove} onPointerDown={onCanvasDown} onContextMenu={(event) => event.preventDefault()} aria-label="Mundo de juego 2D" />
           {notice && <div className={styles.notice}>{notice}</div>}
           <div className={styles.sceneLabel}><span>◈</span> ZONA EXPLORADA</div>
+          <div className={styles.touchControls} aria-label="Controles táctiles">
+            <div className={styles.touchMove}>
+              <button type="button" aria-label="Mover a la izquierda" onPointerDown={pressTouchKey("ArrowLeft")} onPointerUp={releaseTouchKey("ArrowLeft")} onPointerCancel={releaseTouchKey("ArrowLeft")} onLostPointerCapture={releaseTouchKey("ArrowLeft")}>◀</button>
+              <button type="button" aria-label="Mover a la derecha" onPointerDown={pressTouchKey("ArrowRight")} onPointerUp={releaseTouchKey("ArrowRight")} onPointerCancel={releaseTouchKey("ArrowRight")} onLostPointerCapture={releaseTouchKey("ArrowRight")}>▶</button>
+            </div>
+            <div className={styles.touchActions}>
+              <button type="button" className={styles.touchMode} aria-pressed={touchBuildMode} onClick={() => setTouchBuildMode((value) => !value)}>{touchBuildMode ? "COLOCAR" : "EXCAVAR"}</button>
+              <button type="button" className={styles.touchJump} aria-label="Saltar" onPointerDown={pressTouchKey("Space")} onPointerUp={releaseTouchKey("Space")} onPointerCancel={releaseTouchKey("Space")} onLostPointerCapture={releaseTouchKey("Space")}>SALTAR</button>
+            </div>
+          </div>
           {paused && <div className={styles.overlay}><div className={styles.dialog}><div className={styles.dialogEyebrow}>ESTADO DEL MUNDO</div><h2>Partida en pausa</h2><p>El mundo espera. Cuando estés listo, continúa tu exploración.</p><Button onClick={() => setPaused(false)}>Volver al mundo</Button></div></div>}
-          {showHelp && <div className={styles.overlay}><div className={styles.dialog}><div className={styles.dialogEyebrow}>GUÍA RÁPIDA</div><h2>Cómo jugar</h2><div className={styles.helpRows}><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><b>Moverse</b><span><kbd>ESPACIO</kbd> / <kbd>W</kbd></span><b>Saltar</b><span><kbd>RATÓN IZQ.</kbd></span><b>Excavar bloques</b><span><kbd>RATÓN DER.</kbd></span><b>Colocar bloque</b><span><kbd>1</kbd> a <kbd>6</kbd></span><b>Elegir objeto</b><span><kbd>E</kbd></span><b>Inventario</b><span><kbd>ESC</kbd></span><b>Pausa</b></div><p>Busca vetas azules bajo tierra: contienen cristales de eco. El mundo se guarda en este navegador.</p><Button onClick={() => setShowHelp(false)}>Entendido</Button></div></div>}
+          {showHelp && <div className={styles.overlay}><div className={styles.dialog}><div className={styles.dialogEyebrow}>GUÍA RÁPIDA</div><h2>Cómo jugar</h2><div className={styles.helpRows}><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><b>Moverse</b><span><kbd>ESPACIO</kbd> / <kbd>W</kbd></span><b>Saltar</b><span><kbd>RATÓN IZQ.</kbd></span><b>Excavar bloques</b><span><kbd>RATÓN DER.</kbd></span><b>Colocar bloque</b><span><kbd>1</kbd> a <kbd>6</kbd></span><b>Elegir objeto</b><span><kbd>E</kbd></span><b>Inventario</b><span><kbd>ESC</kbd></span><b>Pausa</b></div><p>En pantallas táctiles, usa los controles sobre el mundo y cambia entre excavar y colocar. Busca vetas azules bajo tierra: contienen cristales de eco. La partida se guarda automáticamente.</p><Button onClick={() => setShowHelp(false)}>Entendido</Button></div></div>}
         </div>
         <div className={styles.bottomBar}>
           <div className={styles.playerStatus}><span className={styles.statusIcon}>✦</span><div><b>EXPLORADOR</b><small>Sin prisa. Descubre.</small></div></div>
