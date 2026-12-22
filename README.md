@@ -1,18 +1,20 @@
 # Bloque Vivo — Sandbox 2D
 
-Prototipo web original de exploración y construcción en un mundo de bloques. El objetivo es pulir primero el movimiento, las interacciones y la estabilidad antes de añadir sistemas grandes.
+Juego web 2D de exploración y construcción en un mundo de bloques. El objetivo del proyecto es pulir el movimiento, las interacciones y la estabilidad antes de añadir sistemas grandes.
 
 ## Qué incluye
 
 - Mundo procedural con terreno, cuevas, pequeños bosques y vetas de cristal de eco.
 - Movimiento lateral con aceleración, salto, gravedad y cámara suave.
-- Simulación física a pasos fijos para mantener un comportamiento más consistente con distintas tasas de fotogramas.
+- Simulación física a pasos fijos.
 - Minería y colocación de bloques dentro del alcance del jugador.
 - Inventario, seis ranuras rápidas y selección con teclado o pantalla táctil.
 - Ciclo visual de día y noche.
 - Controles táctiles y modo de pantalla completa.
-- Guardado local automático y guardado manual en el navegador.
+- Guardado local automático y manual.
+- Exportación e importación de copias JSON de las partidas.
 - Renderizado Canvas 2D sin dependencias gráficas externas.
+- Menú de configuración con controles de físicas, gráficos, interfaz, accesibilidad y guardado automático.
 
 ## Controles
 
@@ -29,26 +31,35 @@ Prototipo web original de exploración y construcción en un mundo de bloques. E
 
 En dispositivos táctiles, usa los controles que aparecen sobre el mundo. El botón de acción alterna entre excavar y colocar; selecciona antes el bloque que quieres colocar.
 
-## Guardado
+## Partidas y copias de seguridad
 
-La partida se guarda en el almacenamiento local del navegador. Los datos no se sincronizan automáticamente entre navegadores ni dispositivos. Usa **Guardar** antes de cerrar si quieres forzar un guardado en ese momento.
+La partida se guarda en el almacenamiento local del navegador. Los datos no se sincronizan automáticamente entre navegadores ni dispositivos. Usa **Guardar** para forzar un guardado. Desde **Inventario** puedes exportar una copia JSON e importarla en otro navegador o en la versión portátil. La importación valida el archivo antes de sustituir la partida actual.
 
 ## Ejecutar en local
 
-Requiere Node.js 20.19 o posterior.
+Para desarrollo se recomienda Node.js 26 LTS (mínimo compatible con Vite: Node.js 22.12 o posterior).
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Para compilar: `npm run build`.
+Para compilar la versión web normal: `npm run build`.
+
+### Descargar y jugar en Windows
+
+La sección **Releases** publica el paquete ZIP de Windows. Extrae su contenido y ejecuta `Play-Bloque-Vivo.bat`. No necesitas instalar Node.js, npm ni Python, y no hacen falta permisos de administrador. El lanzador abre el juego con un servidor local para que el guardado del navegador sea más consistente.
+
+El proyecto conserva una comprobación interna del HTML de producción en CI, pero la descarga oficial para jugar se distribuye como **ZIP de Windows**, no como HTML individual.
+
+## Compilación y controles
+
+`npm run check` compila el juego, genera el HTML portátil y comprueba que no queden referencias a recursos remotos. GitHub Actions ejecuta estas mismas comprobaciones en cada actualización de rama y Pull Request.
+
+El empaquetador de release comprueba que el ZIP incluya el launcher y todos los recursos web, analiza la sintaxis del PowerShell que incluye y genera sumas SHA-256. La release pública ofrece el ZIP de Windows y el manifiesto de comprobación; el HTML independiente no se publica como descarga.
+
+El repositorio usa Dependabot para revisar semanalmente las versiones de npm y de las GitHub Actions. CI también ejecuta `npm audit --audit-level=high` antes de construir el paquete.
 
 ## Estado
 
-Prototipo 0.5 en desarrollo. Los cambios de mejora se preparan en ramas y Pull Requests para poder revisarlos antes de integrarlos en `main`.
-
-
-## Integración continua
-
-GitHub Actions ejecuta automáticamente la compilación de producción al actualizar las ramas de trabajo y al abrir o actualizar Pull Requests hacia `main`. La comprobación instala las dependencias con Node.js 22 y ejecuta `npm run build` (TypeScript y Vite). El resultado aparece en la pestaña **Actions** del repositorio y en la Pull Request.
+Versión 0.7.0: menú de configuración avanzada, controles y físicas personalizables, perfiles gráficos, opciones de interfaz y accesibilidad, preferencias persistentes y paquete ZIP de Windows.
