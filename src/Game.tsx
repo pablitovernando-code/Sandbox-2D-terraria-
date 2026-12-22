@@ -137,7 +137,7 @@ function parseGameSave(raw: string): GameState | null {
     }
 
     const saved = parsed;
-    if (!Number.isInteger(saved.seed) || !saved.seed || !Array.isArray(saved.tiles) || saved.tiles.length !== WORLD_H || !saved.player) return null;
+    if (!Number.isSafeInteger(saved.seed) || saved.seed <= 0 || saved.seed > 2147483647 || !Array.isArray(saved.tiles) || saved.tiles.length !== WORLD_H || !saved.player) return null;
     const player = saved.player;
     if (
       ![player.x, player.y, player.vx, player.vy, player.w, player.h].every((value) => typeof value === "number" && Number.isFinite(value)) ||
