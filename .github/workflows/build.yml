@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - "improve/game-loop-and-controls-*"
+      - "improve/**"
       - "fix/**"
   pull_request:
     branches:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    name: TypeScript + Vite production build
+    name: TypeScript + Vite + portable HTML
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -34,5 +34,8 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build production bundle
-        run: npm run build
+      - name: Build production and portable HTML
+        run: npm run build:portable
+
+      - name: Verify the standalone HTML
+        run: npm run verify:portable
