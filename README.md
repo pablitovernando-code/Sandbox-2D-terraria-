@@ -2,6 +2,20 @@
 
 Juego web 2D de exploración y construcción en un mundo de bloques. El objetivo del proyecto es pulir el movimiento, las interacciones y la estabilidad antes de añadir sistemas grandes.
 
+## Versiones publicadas
+
+Las releases oficiales disponibles están ordenadas de la más reciente a la más antigua:
+
+| Versión | Estado | Descarga |
+|---|---|---|
+| **0.7.0** | Última versión · configuración avanzada | [ZIP Windows](https://github.com/pablitovernando-code/Sandbox-2D-terraria-/releases/download/v0.7.0/Bloque-Vivo-v0.7.0-Windows.zip) |
+| **0.6.0** | Archivo histórico · versión anterior a 0.7.0 | [ZIP Windows](https://github.com/pablitovernando-code/Sandbox-2D-terraria-/releases/download/v0.6.0/Bloque-Vivo-v0.6.0-Windows.zip) |
+| **0.5.0** | Primera release archivada | [ZIP Windows](https://github.com/pablitovernando-code/Sandbox-2D-terraria-/releases/download/v0.5.0/Bloque-Vivo-v0.5.0-Windows.zip) |
+
+[Ver todas las releases y sus comprobaciones SHA-256](https://github.com/pablitovernando-code/Sandbox-2D-terraria-/releases).
+
+Las versiones 0.1.0–0.4.0 no tienen tags ni paquetes oficiales conservados en este repositorio, así que no se han inventado releases para ellas.
+
 ## Qué incluye
 
 - Mundo procedural con terreno, cuevas, pequeños bosques y vetas de cristal de eco.
