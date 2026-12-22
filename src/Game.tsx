@@ -163,7 +163,7 @@ function collides(game: GameState, x: number, y: number) {
   const left = Math.floor(x / TILE);
   const right = Math.floor((x + game.player.w - 1) / TILE);
   const top = Math.floor(y / TILE);
-  const bottom = Math.floor((y + game.player.h - 1) / TILE);
+  const bottom = Math.floor((y + game.player.h - 0.001) / TILE);
   for (let ty = top; ty <= bottom; ty += 1) {
     for (let tx = left; tx <= right; tx += 1) {
       const tile = tileAt(game, tx, ty);
@@ -402,7 +402,7 @@ export function Game() {
     setWorldSeed(game.seed);
     const spawnTileX = Math.max(0, Math.min(WORLD_W - 1, Math.floor(game.player.x / TILE)));
     setReadout({ depth: Math.max(0, Math.floor(game.player.y / TILE) - game.surface[spawnTileX]), height: Math.max(0, WORLD_H - Math.floor(game.player.y / TILE)) });
-    if (loaded) setNotice("Partida recuperada");
+    flashNotice(loaded ? "Partida recuperada" : "Mundo generado · ¡explora!");
 
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d", { alpha: false });
@@ -483,7 +483,7 @@ export function Game() {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [flashNotice]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
