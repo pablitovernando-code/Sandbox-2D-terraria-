@@ -45,25 +45,20 @@ npm run dev
 
 Para compilar la versión web normal: `npm run build`.
 
-### HTML portátil de un solo archivo
+### Descargar y jugar en Windows
 
-```bash
-npm run build:portable
-npm run verify:portable
-```
+La versión histórica 0.6.0 se distribuye como un ZIP para Windows. Extrae el contenido y ejecuta `Play-Bloque-Vivo.bat`. No necesitas instalar Node.js, npm ni Python, ni permisos de administrador. El lanzador abre el juego desde un servidor local para que el guardado del navegador sea más consistente.
 
-El resultado es `dist/Bloque-Vivo-Portable.html`: contiene JavaScript y CSS dentro del propio HTML y no requiere servidor, Node.js, npm ni recursos de terceros para cargar. Puedes abrirlo con doble clic en un navegador moderno. La release ofrece ese HTML también como descarga individual, además del ZIP de Windows.
-
-**Guardado:** los navegadores no gestionan de forma idéntica el almacenamiento local de páginas abiertas mediante `file://`. Para una persistencia más fiable, utiliza `Play-Bloque-Vivo.bat`, que abre la versión web mediante un servidor local.
+El HTML de un solo archivo se sigue generando y comprobando internamente en CI, pero no se publica como asset independiente ni se incluye en el ZIP.
 
 ## Compilación y controles
 
 `npm run check` compila el juego, genera el HTML portátil y comprueba que no queden referencias a recursos remotos. GitHub Actions ejecuta estas mismas comprobaciones en cada actualización de rama y Pull Request.
 
-El empaquetador de release comprueba que el ZIP incluya el launcher y sus recursos web, analiza la sintaxis del PowerShell que incluye, verifica que el HTML portátil no dependa de recursos separados y genera sumas SHA-256. La release ofrece el HTML portátil por separado y el ZIP de Windows.
+El empaquetador comprueba que el ZIP incluya el launcher y sus recursos web, analiza la sintaxis del PowerShell incluido y genera una suma SHA-256. La release histórica ofrece exclusivamente el ZIP de Windows y el manifiesto de comprobación.
 
 El repositorio usa Dependabot para revisar semanalmente las versiones de npm y de las GitHub Actions. CI también ejecuta `npm audit --audit-level=high` antes de construir el paquete.
 
 ## Estado
 
-Preparación de la versión 0.6.0. No se considera publicada hasta que la compilación, la revisión del paquete y la comprobación de la release estén completadas.
+Rama de archivo histórico de Bloque Vivo 0.6.0. La versión de desarrollo actual continúa en main. Esta instantánea conserva el código previo a la configuración avanzada de 0.7.0.
