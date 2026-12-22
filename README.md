@@ -31,7 +31,7 @@ En dispositivos táctiles, usa los controles que aparecen sobre el mundo. El bot
 
 ## Guardado
 
-La partida se guarda en el almacenamiento local del navegador. Los datos no se sincronizan automáticamente entre navegadores ni dispositivos. Usa **Guardar** antes de cerrar si quieres forzar un guardado en ese momento.
+La partida se guarda en el almacenamiento local del navegador. Los datos no se sincronizan automáticamente entre navegadores ni dispositivos. Usa **Guardar** antes de cerrar si quieres forzar un guardado en ese momento. Desde **Inventario** puedes exportar una copia JSON de tu mundo e importarla en otro navegador o en la versión portátil. La importación valida el archivo antes de sustituir la partida actual.
 
 ## Ejecutar en local
 
