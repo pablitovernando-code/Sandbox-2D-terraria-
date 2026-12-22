@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
+    "build:portable": "npm run build && node scripts/create-portable-html.mjs",
+    "verify:portable": "node scripts/verify-portable-html.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
