@@ -1,48 +1,38 @@
-name: Release Bloque Vivo
+name: Release Bloque Vivo v0.6.0 (archivo histórico)
 
 on:
   push:
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Versión que se publicará"
-        required: true
-        default: "v0.6.0"
-        type: string
+    branches:
+      - "release/backfill-v0.6.0"
 
 permissions:
   contents: write
 
 concurrency:
-  group: bloque-vivo-release-${{ github.ref }}
+  group: bloque-vivo-historical-release-v0.6.0
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Build and publish Windows-ready package
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    name: Build and publish historical v0.6.0 Windows ZIP
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/backfill-v0.6.0'
     runs-on: ubuntu-latest
     env:
-      RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+      RELEASE_VERSION: v0.6.0
     steps:
-      - name: Validate release version
-        run: |
-          if [[ ! "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-            echo "::error::La versión debe tener formato vMAJOR.MINOR.PATCH, por ejemplo v0.6.0."
-            exit 1
-          fi
+      - name: Checkout historical source
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
 
+      - name: Validate historical release version
+        run: |
           PACKAGE_VERSION="$(node -p "require('./package.json').version")"
           EXPECTED_RELEASE_VERSION="v${PACKAGE_VERSION}"
           if [[ "$RELEASE_VERSION" != "$EXPECTED_RELEASE_VERSION" ]]; then
-            echo "::error::La etiqueta de release debe coincidir con package.json: $EXPECTED_RELEASE_VERSION."
+            echo "::error::El código histórico debe coincidir con $EXPECTED_RELEASE_VERSION."
             exit 1
           fi
-
-      - name: Checkout release source
-        uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
@@ -57,24 +47,30 @@ jobs:
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=high
 
-      - name: Build production and portable HTML
+      - name: Build production and internal portable check
         run: npm run build:portable
 
-      - name: Verify the standalone HTML
+      - name: Verify the internal standalone build
         run: npm run verify:portable
 
-      - name: Assemble and inspect release package
+      - name: Assemble and inspect the Windows ZIP
         shell: pwsh
         run: ./scripts/package-release.ps1 -ReleaseVersion "$env:RELEASE_VERSION"
 
-      - name: Publish GitHub Release
+      - name: Publish historical GitHub Release
         uses: softprops/action-gh-release@v3.1.0
         with:
-          tag_name: ${{ env.RELEASE_VERSION }}
+          tag_name: v0.6.0
           target_commitish: ${{ github.sha }}
-          name: "Bloque Vivo ${{ env.RELEASE_VERSION }}"
-          generate_release_notes: true
+          name: "Bloque Vivo v0.6.0 (archivo histórico)"
+          body: |
+            Archivo histórico de Bloque Vivo 0.6.0, reconstruido desde la revisión original previa a 0.7.0.
+
+            Esta release contiene el código de juego de la instantánea 0.6.0; no incluye el menú de configuración avanzada de 0.7.0. La rama principal sigue en 0.7.0.
+
+            La descarga publicada es exclusivamente el ZIP de Windows. El HTML independiente se genera solo para las comprobaciones internas de compilación.
+          generate_release_notes: false
+          make_latest: false
           files: |
-            release/Bloque-Vivo-${{ env.RELEASE_VERSION }}-Windows.zip
-            release/Bloque-Vivo-${{ env.RELEASE_VERSION }}-Portable.html
+            release/Bloque-Vivo-v0.6.0-Windows.zip
             release/SHA256SUMS.txt
