@@ -1,13 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Silkscreen:wght@400;700&display=swap');
-
 :root {
   /* Overlay layers */
   --z-overlay: 400;
-
-  --z-spotlight: 1000; /* Tutorial spotlights/guided help */
-
-  /* System layers */
-  --z-critical: 2000; /* Critical system notifications */
+  --z-spotlight: 1000;
+  --z-critical: 2000;
 
   /* spacing */
   --spacing-1: 0.25rem;
@@ -52,9 +47,9 @@
   --info-hover: #8bc0c8;
   --info-active: #679ba5;
   --border: #35484a;
-  --font-family-base: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-family-display: "Silkscreen", ui-monospace, monospace;
-  --font-family-monospace: "DM Mono", ui-monospace, monospace;
+  --font-family-base: "Cascadia Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+  --font-family-display: "Courier New", "Lucida Console", monospace;
+  --font-family-monospace: "Cascadia Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
   --font-family-cursive: cursive;
   --shadow: 0 2px 8px rgb(0 0 0 / 22%);
   --shadow-md: 0 8px 22px rgb(0 0 0 / 28%);
