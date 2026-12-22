@@ -60,7 +60,7 @@ El resultado es `dist/Bloque-Vivo-Portable.html`: contiene JavaScript y CSS dent
 
 `npm run check` compila el juego, genera el HTML portátil y comprueba que no queden referencias a recursos remotos. GitHub Actions ejecuta estas mismas comprobaciones en cada actualización de rama y Pull Request.
 
-El repositorio usa Dependabot para revisar semanalmente las versiones de npm y de las GitHub Actions.
+El empaquetador de release comprueba que el ZIP incluya el launcher y sus recursos web, que el HTML portátil no dependa de URLs externas, y genera sumas SHA-256. La release ofrece el HTML portátil por separado y el ZIP de Windows.\n\nEl repositorio usa Dependabot para revisar semanalmente las versiones de npm y de las GitHub Actions.
 
 ## Estado
 
