@@ -52,7 +52,7 @@ npm run build:portable
 npm run verify:portable
 ```
 
-El resultado es `dist/Bloque-Vivo-Portable.html`: contiene JavaScript y CSS dentro del propio HTML y no requiere servidor, Node.js, npm ni recursos de terceros para cargar. Puedes abrirlo con doble clic en un navegador moderno.
+El resultado es `dist/Bloque-Vivo-Portable.html`: contiene JavaScript y CSS dentro del propio HTML y no requiere servidor, Node.js, npm ni recursos de terceros para cargar. Puedes abrirlo con doble clic en un navegador moderno. La release ofrece ese HTML también como descarga individual, además del ZIP de Windows.
 
 **Guardado:** los navegadores no gestionan de forma idéntica el almacenamiento local de páginas abiertas mediante `file://`. Para una persistencia más fiable, utiliza `Play-Bloque-Vivo.bat`, que abre la versión web mediante un servidor local.
 
