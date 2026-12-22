@@ -822,7 +822,7 @@ export function Game() {
         <div><span className={styles.footerDot} /> <b>LISTO PARA EXPLORAR</b><span className={styles.footerSep}>·</span> Clic para excavar · Clic derecho para construir</div>
         <div className={styles.selectedReadout}>SELECCIÓN <b>{activeSlot.label.toUpperCase()}</b></div>
       </footer>
-      <div className={styles.resetLine}><span>PROTOTIPO EXPERIMENTAL · GUARDADO LOCAL AUTOMÁTICO</span><Button variant="ghost" size="sm" onClick={() => { if (window.confirm("¿Crear un mundo nuevo? La partida guardada actual se sustituirá.")) resetWorld(); }}>Generar otro mundo ↗</Button></div>
+      <div className={styles.resetLine}><span>MUNDO PROCEDURAL · COPIAS DE SEGURIDAD JSON</span><Button variant="ghost" size="sm" onClick={() => { if (window.confirm("¿Crear un mundo nuevo? La partida guardada actual se sustituirá.")) resetWorld(); }}>Generar otro mundo ↗</Button></div>
     </main>
   );
 }
