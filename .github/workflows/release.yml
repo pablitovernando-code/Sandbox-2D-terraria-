@@ -34,6 +34,13 @@ jobs:
             exit 1
           fi
 
+          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+          EXPECTED_RELEASE_VERSION="v${PACKAGE_VERSION}"
+          if [[ "$RELEASE_VERSION" != "$EXPECTED_RELEASE_VERSION" ]]; then
+            echo "::error::La etiqueta de release debe coincidir con package.json: $EXPECTED_RELEASE_VERSION."
+            exit 1
+          fi
+
       - name: Checkout release source
         uses: actions/checkout@v7.0.1
 
