@@ -116,14 +116,42 @@ function createGame(seed = Math.floor(Math.random() * 900000) + 100000): GameSta
   };
 }
 
-function loadGame(): GameState | null {
+function parseGameSave(raw: string): GameState | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const saved = JSON.parse(raw) as { seed?: number; tiles?: number[][]; player?: Partial<Player>; inventory?: Partial<Inventory>; selected?: number; phase?: number };
+    let parsed = JSON.parse(raw) as {
+      format?: string;
+      version?: number;
+      data?: unknown;
+      seed?: number;
+      tiles?: number[][];
+      player?: Partial<Player>;
+      inventory?: Partial<Inventory>;
+      selected?: number;
+      phase?: number;
+    };
+
+    // Versioned exported files are supported alongside the original local-save format.
+    if (parsed.format !== undefined) {
+      if (parsed.format !== "bloque-vivo-save" || parsed.version !== 1 || !parsed.data || typeof parsed.data !== "object") return null;
+      parsed = parsed.data as typeof parsed;
+    }
+
+    const saved = parsed;
     if (!Number.isInteger(saved.seed) || !saved.seed || !Array.isArray(saved.tiles) || saved.tiles.length !== WORLD_H || !saved.player) return null;
     const player = saved.player;
-    if (![player.x, player.y, player.vx, player.vy, player.w, player.h].every((value) => typeof value === "number" && Number.isFinite(value)) || (player.w ?? 0) <= 0 || (player.h ?? 0) <= 0 || typeof player.grounded !== "boolean") return null;
+    if (
+      ![player.x, player.y, player.vx, player.vy, player.w, player.h].every((value) => typeof value === "number" && Number.isFinite(value)) ||
+      player.w !== 15 ||
+      player.h !== 29 ||
+      (player.x ?? -1) < 0 ||
+      (player.x ?? 0) > WORLD_W * TILE - 15 ||
+      (player.y ?? -1) < -TILE * 2 ||
+      (player.y ?? 0) > WORLD_H * TILE ||
+      Math.abs(player.vx ?? 0) > 1000 ||
+      Math.abs(player.vy ?? 0) > 1000 ||
+      typeof player.grounded !== "boolean"
+    ) return null;
+
     const base = createGame(saved.seed);
     if (saved.tiles.some((row) => !Array.isArray(row) || row.length !== WORLD_W || row.some((tile) => !Number.isInteger(tile) || tile < 0 || tile > 6))) return null;
     base.tiles = saved.tiles;
@@ -136,11 +164,20 @@ function loadGame(): GameState | null {
     };
     for (const key of ["dirt", "stone", "wood", "grass", "crystal"] as const) {
       const count = saved.inventory?.[key];
-      if (typeof count === "number" && Number.isFinite(count)) base.inventory[key] = Math.max(0, Math.floor(count));
+      if (typeof count === "number" && Number.isFinite(count)) base.inventory[key] = Math.max(0, Math.min(999999, Math.floor(count)));
     }
     base.selected = typeof saved.selected === "number" && Number.isFinite(saved.selected) ? Math.max(0, Math.min(5, Math.floor(saved.selected))) : 0;
     base.phase = typeof saved.phase === "number" && Number.isFinite(saved.phase) ? saved.phase : base.phase;
     return base;
+  } catch {
+    return null;
+  }
+}
+
+function loadGame(): GameState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? parseGameSave(raw) : null;
   } catch {
     return null;
   }
@@ -307,6 +344,7 @@ function drawWorld(ctx: CanvasRenderingContext2D, game: GameState, paused: boole
 export function Game() {
   const shellRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const gameRef = useRef<GameState | null>(null);
   const keysRef = useRef(new Set<string>());
   const pausedRef = useRef(false);
@@ -355,6 +393,81 @@ export function Game() {
     const game = gameRef.current;
     if (!game) return;
     flashNotice(saveGame(game) ? "Partida guardada" : "No se pudo guardar en este navegador");
+  }, [flashNotice]);
+
+  const exportSave = useCallback(() => {
+    const game = gameRef.current;
+    if (!game) return;
+    const payload = {
+      format: "bloque-vivo-save",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: {
+        seed: game.seed,
+        tiles: game.tiles,
+        player: game.player,
+        inventory: game.inventory,
+        selected: game.selected,
+        phase: game.phase,
+      },
+    };
+    try {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `bloque-vivo-${game.seed}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      flashNotice("Copia de seguridad exportada");
+    } catch {
+      flashNotice("No se pudo exportar la partida");
+    }
+  }, [flashNotice]);
+
+  const importSave = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > 2_000_000) {
+      flashNotice("El archivo de partida supera el límite de 2 MB");
+      return;
+    }
+
+    try {
+      const imported = parseGameSave(await file.text());
+      if (!imported) {
+        flashNotice("Archivo inválido o versión de partida no compatible");
+        return;
+      }
+
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      keysRef.current.clear();
+      pausedRef.current = false;
+      gameRef.current = imported;
+      setInventory({ ...imported.inventory });
+      setSelected(imported.selected);
+      setWorldSeed(imported.seed);
+      setPaused(false);
+      setShowInventory(false);
+      setShowHelp(false);
+      setTouchBuildMode(false);
+      const tileX = Math.max(0, Math.min(WORLD_W - 1, Math.floor(imported.player.x / TILE)));
+      const tileY = Math.floor(imported.player.y / TILE);
+      setReadout({
+        depth: Math.max(0, tileY - imported.surface[tileX]),
+        height: Math.max(0, WORLD_H - tileY),
+      });
+      flashNotice(saveGame(imported) ? "Partida importada y guardada" : "Partida importada; guardado local no disponible");
+    } catch {
+      flashNotice("No se pudo leer el archivo de partida");
+    }
   }, [flashNotice]);
 
   const toggleFullscreen = useCallback(async () => {
@@ -702,7 +815,7 @@ export function Game() {
           </div>
           <Button size="sm" variant="secondary" onClick={() => setShowInventory((value) => !value)}>{showInventory ? "Cerrar" : "Inventario"} <span className={styles.keyHint}>E</span></Button>
         </div>
-        {showInventory && <div className={styles.inventoryPanel}><div className={styles.inventoryHead}><div><b>MOCHILA</b><small>Recursos recogidos</small></div><Button size="sm" variant="ghost" onClick={() => setShowInventory(false)}>✕</Button></div><div className={styles.inventoryGrid}>{slotItems.slice(0, 5).map((slot, index) => <button key={slot.key} className={styles.inventoryItem} onClick={() => { chooseSlot(index); setShowInventory(false); }}><span className={`${styles.blockIcon} ${styles[`block${slot.key}`]}`}>{slot.short}</span><span><b>{slot.label}</b><small>{inventory[slot.key as keyof Inventory]} unidades</small></span><strong>{inventory[slot.key as keyof Inventory]}</strong></button>)}</div></div>}
+        {showInventory && <div className={styles.inventoryPanel}><div className={styles.inventoryHead}><div><b>MOCHILA</b><small>Recursos recogidos</small></div><Button size="sm" variant="ghost" onClick={() => setShowInventory(false)}>✕</Button></div><div className={styles.inventoryGrid}>{slotItems.slice(0, 5).map((slot, index) => <button key={slot.key} className={styles.inventoryItem} onClick={() => { chooseSlot(index); setShowInventory(false); }}><span className={`${styles.blockIcon} ${styles[`block${slot.key}`]}`}>{slot.short}</span><span><b>{slot.label}</b><small>{inventory[slot.key as keyof Inventory]} unidades</small></span><strong>{inventory[slot.key as keyof Inventory]}</strong></button>)}</div><div className={styles.saveActions}><Button size="sm" variant="secondary" onClick={exportSave}>Exportar copia</Button><Button size="sm" variant="secondary" onClick={() => importInputRef.current?.click()}>Importar copia</Button><input ref={importInputRef} className={styles.fileInput} type="file" accept=".json,application/json" onChange={importSave} /></div></div>}
       </section>
 
       <footer className={styles.footer}>
