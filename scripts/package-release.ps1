@@ -10,13 +10,9 @@ $dist = Join-Path $projectRoot "dist"
 $releaseDir = Join-Path $projectRoot "release"
 $package = Join-Path $releaseDir "Bloque-Vivo"
 $zipPath = Join-Path $releaseDir "Bloque-Vivo-$ReleaseVersion-Windows.zip"
-$portablePath = Join-Path $releaseDir "Bloque-Vivo-$ReleaseVersion-Portable.html"
 
 if (-not (Test-Path -LiteralPath (Join-Path $dist "index.html") -PathType Leaf)) {
   throw "No existe dist/index.html. Compila el proyecto antes de empaquetar."
-}
-if (-not (Test-Path -LiteralPath (Join-Path $dist "Bloque-Vivo-Portable.html") -PathType Leaf)) {
-  throw "No existe dist/Bloque-Vivo-Portable.html. Genera el HTML portátil antes de empaquetar."
 }
 
 New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
@@ -24,25 +20,23 @@ if (Test-Path -LiteralPath $package) {
   Remove-Item -LiteralPath $package -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $package | Out-Null
-Copy-Item -Path (Join-Path $dist "*") -Destination $package -Recurse -Force
+Get-ChildItem -LiteralPath $dist -Force | Where-Object { $_.Name -ne "Bloque-Vivo-Portable.html" } | ForEach-Object {
+  Copy-Item -LiteralPath $_.FullName -Destination $package -Recurse -Force
+}
 
 @'
-BLOQUE VIVO
+BLOQUE VIVO 0.7.0
 
-PUEDES JUGAR DE DOS FORMAS
+COMO JUGAR EN WINDOWS
+1. Extrae el ZIP completo en una carpeta.
+2. Haz doble clic en Play-Bloque-Vivo.bat.
+3. Se abrirá el juego en tu navegador.
 
-OPCIÓN 1 — HTML PORTÁTIL
-1. Abre Bloque-Vivo-Portable.html con Edge, Chrome u otro navegador moderno.
-2. No necesitas instalar Node.js, npm ni Python.
-3. No necesitas ejecutar un servidor ni dar permisos de administrador.
-
-OPCIÓN 2 — LANZADOR DE WINDOWS
-1. Haz doble clic en Play-Bloque-Vivo.bat.
-2. Se abrirá la versión web mediante un servidor local.
-3. Esta opción es la recomendada para conservar el guardado automático.
-
-Para cerrar la opción del lanzador, cierra la ventana de PowerShell.
-Descarga siempre los archivos desde la sección Releases del repositorio oficial.
+No necesitas instalar Node.js, npm ni Python.
+No necesitas permisos de administrador.
+El lanzador usa un servidor local para mantener el guardado del navegador.
+Para cerrar el juego, cierra la ventana de PowerShell.
+Descarga el ZIP desde la sección Releases del repositorio oficial.
 '@ | Set-Content -Encoding utf8 (Join-Path $package "LEEME.txt")
 
 @'
@@ -202,7 +196,6 @@ try {
   $entries = @($archive.Entries | ForEach-Object FullName)
   $requiredEntries = @(
     "index.html",
-    "Bloque-Vivo-Portable.html",
     "LEEME.txt",
     "Play-Bloque-Vivo.bat",
     "Start-BloqueVivo.ps1"
@@ -227,29 +220,12 @@ try {
     }
   }
 
-  $portableEntry = $archive.GetEntry("Bloque-Vivo-Portable.html")
-  $portableReader = [IO.StreamReader]::new($portableEntry.Open())
-  try { $portableText = $portableReader.ReadToEnd() } finally { $portableReader.Dispose() }
-  if ($portableText -match '<script\b[^>]*\bsrc\s*=') {
-    throw "El HTML portátil todavía contiene scripts externos."
-  }
-  if ($portableText -match '<link\b[^>]*\bhref=["'']https?://') {
-    throw "El HTML portátil todavía contiene enlaces externos."
-  }
-  if ($portableText -match '@import\s+(?:url\(\s*)?["'']?https?://|url\(\s*["'']?https?://') {
-    throw "El CSS del HTML portátil todavía contiene recursos remotos."
-  }
 } finally {
   $archive.Dispose()
 }
 
 $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-$portableHash = (Get-FileHash $portablePath -Algorithm SHA256).Hash.ToLowerInvariant()
-@(
-  "$zipHash  $(Split-Path $zipPath -Leaf)"
-  "$portableHash  $(Split-Path $portablePath -Leaf)"
-) | Set-Content -Encoding ascii (Join-Path $releaseDir "SHA256SUMS.txt")
+"$zipHash  $(Split-Path $zipPath -Leaf)" | Set-Content -Encoding ascii (Join-Path $releaseDir "SHA256SUMS.txt")
 
 Write-Host "Paquete verificado: $zipPath"
-Write-Host "HTML portátil separado: $portablePath"
 Write-Host "Manifiesto SHA-256: $(Join-Path $releaseDir 'SHA256SUMS.txt')"
