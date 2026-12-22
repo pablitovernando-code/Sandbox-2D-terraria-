@@ -68,7 +68,7 @@ jobs:
         run: ./scripts/package-release.ps1 -ReleaseVersion "$env:RELEASE_VERSION"
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3.0.5
+        uses: softprops/action-gh-release@v3.1.0
         with:
           tag_name: ${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
