@@ -767,7 +767,7 @@ export function Game() {
           <div className={styles.brandIcon}>▦</div>
           <div>
             <div className={styles.brandName}>BLOQUE<span> VIVO</span></div>
-            <div className={styles.brandSub}>SANDBOX DE EXPLORACIÓN · PROTOTIPO 0.5</div>
+            <div className={styles.brandSub}>SANDBOX DE EXPLORACIÓN · PREPARANDO LA VERSIÓN 0.6</div>
           </div>
         </div>
         <div className={styles.headerMeta}>
