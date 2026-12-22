@@ -194,3 +194,65 @@
 /* Save transfer controls */
 .saveActions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 .fileInput { display: none; }
+
+
+/* Advanced settings panel */
+.settingsDialog {
+  width: min(900px, 100%);
+  max-height: calc(100% - 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  text-align: left;
+  overflow: hidden;
+  background: #1b2b2e;
+  border: 1px solid #879a74;
+  box-shadow: var(--shadow-lg);
+}
+.settingsHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.settingsHead h2 { color: #f0eddc; font-family: var(--font-family-display); font-size: 17px; margin: 7px 0 5px; }
+.settingsHead p { color: #a7b5aa; font-size: 9px; line-height: 1.6; margin: 0; }
+.settingsClose { flex: 0 0 34px; width: 34px; height: 34px; border: 1px solid #536a60; background: #263638; color: #e8edde; cursor: pointer; }
+.settingsClose:hover { border-color: #d49a5c; color: #f3d9ae; }
+.settingsTabs { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 9px; border-bottom: 1px solid #405456; }
+.settingsTabs button { padding: 8px 10px; border: 1px solid #425856; background: #243638; color: #a8b8ac; font: 600 8px var(--font-family-base); letter-spacing: .5px; cursor: pointer; }
+.settingsTabs button:hover { border-color: #95a979; color: #e7eddf; }
+.settingsTabs .settingsTabActive { border-color: #d49a5c; background: #394034; color: #f2dfbd; }
+.settingsContent { min-height: 130px; max-height: 45vh; overflow: auto; padding: 2px 3px 4px; }
+.settingGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.settingControl, .settingToggle { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; min-height: 68px; padding: 10px 12px; border: 1px solid #405456; background: #243638; color: #e3e9dd; }
+.settingControl > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.settingControl b, .settingToggle b { color: #e6ecdf; font-size: 9px; font-weight: 500; }
+.settingControl strong { color: #d8b27b; font-size: 9px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.settingControl input[type="range"] { width: 100%; margin: 0; accent-color: #b0c58f; cursor: pointer; }
+.settingControl select { width: 100%; padding: 7px 8px; border: 1px solid #536a60; background: #172629; color: #e3e9dd; font: 8px var(--font-family-base); }
+.settingToggle { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.settingToggle span { display: grid; gap: 4px; min-width: 0; }
+.settingToggle small { color: #92a49b; font-size: 8px; line-height: 1.4; }
+.settingToggle input { flex: 0 0 auto; width: 17px; height: 17px; accent-color: #a7bd82; cursor: pointer; }
+.settingsData { display: grid; gap: 12px; }
+.settingsNote { padding: 13px; border: 1px solid #405456; background: #243638; color: #aebdb0; font-size: 9px; line-height: 1.7; }
+.settingsNote b { color: #e6ecdf; }
+.settingsActions { display: flex; flex-wrap: wrap; gap: 7px; }
+.settingsFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; padding-top: 10px; border-top: 1px solid #405456; }
+.settingsFooter > span { color: #93a69b; font-size: 7px; letter-spacing: .6px; }
+.compactHud .bottomBar { min-height: 58px; padding-block: 6px; }
+.compactHud .slot { width: 50px; height: 46px; }
+.highContrast .panelTop, .highContrast .bottomBar, .highContrast .inventoryPanel { border-color: #d9e7c5; }
+.highContrast .panelTitle, .highContrast .readouts, .highContrast .footer, .highContrast .playerStatus small { color: #f2f5ee; }
+.largeTouchControls button { min-width: 58px; height: 58px; font-size: 18px; }
+.largeTouchControls .touchJump { min-width: 90px; height: 62px; font-size: 11px; }
+.largeTouchControls .touchMode { min-width: 84px; height: 39px; }
+
+@media (max-width: 620px) {
+  .settingsDialog { padding: 12px; gap: 9px; }
+  .settingsHead h2 { font-size: 13px; }
+  .settingsHead p { font-size: 8px; }
+  .settingsTabs { gap: 4px; }
+  .settingsTabs button { padding: 7px 8px; font-size: 7px; }
+  .settingsContent { max-height: 43vh; }
+  .settingGrid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .settingControl, .settingToggle { min-height: 58px; padding: 8px 10px; }
+  .settingsFooter > span { flex-basis: 100%; }
+}
