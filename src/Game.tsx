@@ -438,7 +438,7 @@ export function Game() {
       } else {
         accumulator += frameDt;
         let steps = 0;
-        while (accumulator >= FIXED_STEP && steps < MAX_STEPS_PER_FRAME) {
+        while (accumulator + 1e-8 >= FIXED_STEP && steps < MAX_STEPS_PER_FRAME) {
           const dt = FIXED_STEP;
           const p = current.player;
           const keys = keysRef.current;
@@ -487,11 +487,11 @@ export function Game() {
           current.phase += dt * 0.035;
           if (Date.now() - current.lastSave > 12000) saveGame(current);
 
-          accumulator -= FIXED_STEP;
+          accumulator = Math.max(0, accumulator - FIXED_STEP);
           steps += 1;
         }
         // Avoid a spiral of catch-up work after a long browser stall.
-        if (steps === MAX_STEPS_PER_FRAME && accumulator >= FIXED_STEP) accumulator = 0;
+        if (steps === MAX_STEPS_PER_FRAME && accumulator + 1e-8 >= FIXED_STEP) accumulator = 0;
       }
       if (now - lastHudUpdate >= 250) {
         const p = current.player;
