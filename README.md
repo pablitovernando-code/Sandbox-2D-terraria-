@@ -14,6 +14,7 @@ Juego web 2D de exploración y construcción en un mundo de bloques. El objetivo
 - Guardado local automático y manual.
 - Exportación e importación de copias JSON de las partidas.
 - Renderizado Canvas 2D sin dependencias gráficas externas.
+- Menú de configuración con controles de físicas, gráficos, interfaz, accesibilidad y guardado automático.
 
 ## Controles
 
@@ -45,16 +46,11 @@ npm run dev
 
 Para compilar la versión web normal: `npm run build`.
 
-### HTML portátil de un solo archivo
+### Descargar y jugar en Windows
 
-```bash
-npm run build:portable
-npm run verify:portable
-```
+La sección **Releases** publica el paquete ZIP de Windows. Extrae su contenido y ejecuta `Play-Bloque-Vivo.bat`. No necesitas instalar Node.js, npm ni Python, y no hacen falta permisos de administrador. El lanzador abre el juego con un servidor local para que el guardado del navegador sea más consistente.
 
-El resultado es `dist/Bloque-Vivo-Portable.html`: contiene JavaScript y CSS dentro del propio HTML y no requiere servidor, Node.js, npm ni recursos de terceros para cargar. Puedes abrirlo con doble clic en un navegador moderno. La release ofrece ese HTML también como descarga individual, además del ZIP de Windows.
-
-**Guardado:** los navegadores no gestionan de forma idéntica el almacenamiento local de páginas abiertas mediante `file://`. Para una persistencia más fiable, utiliza `Play-Bloque-Vivo.bat`, que abre la versión web mediante un servidor local.
+El proyecto conserva una comprobación interna del HTML de producción en CI, pero la descarga oficial para jugar se distribuye como **ZIP de Windows**, no como HTML individual.
 
 ## Compilación y controles
 
@@ -66,4 +62,4 @@ El repositorio usa Dependabot para revisar semanalmente las versiones de npm y d
 
 ## Estado
 
-Preparación de la versión 0.6.0. No se considera publicada hasta que la compilación, la revisión del paquete y la comprobación de la release estén completadas.
+Versión 0.7.0: menú de configuración avanzada, controles y físicas personalizables, perfiles gráficos, opciones de interfaz y accesibilidad, preferencias persistentes y paquete ZIP de Windows.
