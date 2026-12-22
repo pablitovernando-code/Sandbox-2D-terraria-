@@ -53,12 +53,12 @@ jobs:
 
       - name: Assemble and inspect the Windows release package
         shell: pwsh
-        run: ./scripts/package-release.ps1 -ReleaseVersion "v0.6.0-ci"
+        run: ./scripts/package-release.ps1 -ReleaseVersion "v0.7.0-ci"
 
       - name: Save verified release candidate
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: Bloque-Vivo-v0.6.0-release-candidate
+          name: Bloque-Vivo-v0.7.0-release-candidate
           path: release/*
           if-no-files-found: error
           retention-days: 7
