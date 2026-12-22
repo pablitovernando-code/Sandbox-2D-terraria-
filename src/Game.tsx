@@ -120,9 +120,11 @@ function loadGame(): GameState | null {
     const saved = JSON.parse(raw) as { seed?: number; tiles?: number[][]; player?: Partial<Player>; inventory?: Partial<Inventory>; selected?: number; phase?: number };
     if (!Number.isInteger(saved.seed) || !saved.seed || !Array.isArray(saved.tiles) || saved.tiles.length !== WORLD_H || !saved.player) return null;
     const player = saved.player;
-    if (![player.x, player.y, player.vx, player.vy, player.w, player.h].every((value) => typeof value === "number" && Number.isFinite(value)) || (player.w ?? 0) <= 0 || (player.h ?? 0) <= 0 || typeof player.grounded !== "boolean") return null;
+    if (![player.x, player.y, player.vx, player.vy, player.w, player.h].every((value) => typeof value === "number" && Number.isFinite(value)) || player.w !== 15 || player.h !== 29 || typeof player.grounded !== "boolean") return null;
     const base = createGame(saved.seed);
     if (saved.tiles.some((row) => !Array.isArray(row) || row.length !== WORLD_W || row.some((tile) => !Number.isInteger(tile) || tile < 0 || tile > 6))) return null;
+    // Reject impossible coordinates and velocities before they can create huge collision scans or trap the player.
+    if (player.x! < 0 || player.x! > WORLD_W * TILE - player.w! || player.y! < 0 || player.y! > WORLD_H * TILE - player.h! || Math.abs(player.vx!) > 1000 || Math.abs(player.vy!) > 1000) return null;
     base.tiles = saved.tiles;
     base.player = {
       ...base.player,
@@ -133,10 +135,10 @@ function loadGame(): GameState | null {
     };
     for (const key of ["dirt", "stone", "wood", "grass", "crystal"] as const) {
       const count = saved.inventory?.[key];
-      if (typeof count === "number" && Number.isFinite(count)) base.inventory[key] = Math.max(0, Math.floor(count));
+      if (typeof count === "number" && Number.isFinite(count)) base.inventory[key] = Math.max(0, Math.min(999999, Math.floor(count)));
     }
     base.selected = typeof saved.selected === "number" && Number.isFinite(saved.selected) ? Math.max(0, Math.min(5, Math.floor(saved.selected))) : 0;
-    base.phase = typeof saved.phase === "number" && Number.isFinite(saved.phase) ? saved.phase : base.phase;
+    base.phase = typeof saved.phase === "number" && Number.isFinite(saved.phase) ? ((saved.phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) : base.phase;
     return base;
   } catch {
     return null;
