@@ -189,3 +189,8 @@
   .shell:fullscreen .slot, .shell.immersive .slot { width: 46px; height: 43px; }
   .shell:fullscreen .inventoryPanel, .shell.immersive .inventoryPanel { bottom: 64px; }
 }
+
+
+/* Save transfer controls */
+.saveActions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.fileInput { display: none; }
