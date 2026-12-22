@@ -185,7 +185,6 @@ if ($launcherParseErrors.Count -gt 0) {
   throw "El launcher PowerShell generado contiene errores de sintaxis: $parseDetails"
 }
 
-Copy-Item (Join-Path $dist "Bloque-Vivo-Portable.html") $portablePath -Force
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zipPath -Force
 
