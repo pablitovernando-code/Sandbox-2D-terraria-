@@ -47,3 +47,8 @@ Para compilar: `npm run build`.
 ## Estado
 
 Prototipo 0.5 en desarrollo. Los cambios de mejora se preparan en ramas y Pull Requests para poder revisarlos antes de integrarlos en `main`.
+
+
+## Integración continua
+
+GitHub Actions ejecuta automáticamente la compilación de producción al actualizar las ramas de trabajo y al abrir o actualizar Pull Requests hacia `main`. La comprobación instala las dependencias con Node.js 22 y ejecuta `npm run build` (TypeScript y Vite). El resultado aparece en la pestaña **Actions** del repositorio y en la Pull Request.
