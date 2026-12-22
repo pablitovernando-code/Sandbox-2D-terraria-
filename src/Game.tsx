@@ -137,7 +137,8 @@ function parseGameSave(raw: string): GameState | null {
     }
 
     const saved = parsed;
-    if (!Number.isSafeInteger(saved.seed) || saved.seed <= 0 || saved.seed > 2147483647 || !Array.isArray(saved.tiles) || saved.tiles.length !== WORLD_H || !saved.player) return null;
+    const seed = saved.seed;
+    if (typeof seed !== "number" || !Number.isSafeInteger(seed) || seed <= 0 || seed > 2147483647 || !Array.isArray(saved.tiles) || saved.tiles.length !== WORLD_H || !saved.player) return null;
     const player = saved.player;
     if (
       ![player.x, player.y, player.vx, player.vy, player.w, player.h].every((value) => typeof value === "number" && Number.isFinite(value)) ||
@@ -152,7 +153,7 @@ function parseGameSave(raw: string): GameState | null {
       typeof player.grounded !== "boolean"
     ) return null;
 
-    const base = createGame(saved.seed);
+    const base = createGame(seed);
     if (saved.tiles.some((row) => !Array.isArray(row) || row.length !== WORLD_W || row.some((tile) => !Number.isInteger(tile) || tile < 0 || tile > 6))) return null;
     base.tiles = saved.tiles;
     base.player = {
