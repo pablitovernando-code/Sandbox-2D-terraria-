@@ -56,7 +56,7 @@ El proyecto conserva una comprobación interna del HTML de producción en CI, pe
 
 `npm run check` compila el juego, genera el HTML portátil y comprueba que no queden referencias a recursos remotos. GitHub Actions ejecuta estas mismas comprobaciones en cada actualización de rama y Pull Request.
 
-El empaquetador de release comprueba que el ZIP incluya el launcher y sus recursos web, analiza la sintaxis del PowerShell que incluye, verifica que el HTML portátil no dependa de recursos separados y genera sumas SHA-256. La release ofrece el HTML portátil por separado y el ZIP de Windows.
+El empaquetador de release comprueba que el ZIP incluya el launcher y todos los recursos web, analiza la sintaxis del PowerShell que incluye y genera sumas SHA-256. La release pública ofrece el ZIP de Windows y el manifiesto de comprobación; el HTML independiente no se publica como descarga.
 
 El repositorio usa Dependabot para revisar semanalmente las versiones de npm y de las GitHub Actions. CI también ejecuta `npm audit --audit-level=high` antes de construir el paquete.
 
