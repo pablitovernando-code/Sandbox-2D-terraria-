@@ -44,3 +44,7 @@ jobs:
 
       - name: Verify the standalone HTML
         run: npm run verify:portable
+
+      - name: Assemble and inspect the Windows release package
+        shell: pwsh
+        run: ./scripts/package-release.ps1 -ReleaseVersion "v0.6.0-ci"
