@@ -47,8 +47,11 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build production bundle
-        run: npm run build
+      - name: Build production and portable HTML
+        run: npm run build:portable
+
+      - name: Verify the standalone HTML
+        run: npm run verify:portable
 
       - name: Assemble release package
         shell: pwsh
@@ -60,17 +63,21 @@ jobs:
           @'
           BLOQUE VIVO
 
-          COMO JUGAR EN WINDOWS
-          1. Extrae todo el contenido del ZIP en una carpeta.
-          2. Haz doble clic en Play-Bloque-Vivo.bat.
-          3. Se abrirá el juego en tu navegador.
+          PUEDES JUGAR DE DOS FORMAS
 
-          No necesitas instalar Node.js, npm ni Python.
-          Tampoco necesitas permisos de administrador.
+          OPCIÓN 1 — HTML PORTÁTIL
+          1. Abre Bloque-Vivo-Portable.html con Edge, Chrome u otro navegador moderno.
+          2. No necesitas instalar Node.js, npm ni Python.
+          3. No necesitas ejecutar un servidor ni dar permisos de administrador.
 
-          Si Windows muestra una advertencia, comprueba que has descargado el ZIP
-          desde la sección Releases del repositorio oficial.
-          Para cerrar el juego, cierra la ventana de PowerShell que se abre.
+          OPCIÓN 2 — LANZADOR DE WINDOWS
+          1. Haz doble clic en Play-Bloque-Vivo.bat.
+          2. Se abrirá la versión web mediante un servidor local.
+          3. Esta opción es la recomendada si el navegador no conserva el guardado
+             al abrir el HTML directamente como archivo.
+
+          Para cerrar la opción del lanzador, cierra la ventana de PowerShell.
+          Descarga siempre el ZIP desde la sección Releases del repositorio oficial.
           '@ | Set-Content -Encoding utf8 "$package/LEEME.txt"
 
           @'
