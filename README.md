@@ -42,13 +42,25 @@ npm install
 npm run dev
 ```
 
-Para compilar: `npm run build`.
+Para compilar la versión web normal: `npm run build`.
+
+### HTML portátil de un solo archivo
+
+También se puede generar una versión autocontenida:
+
+```bash
+npm run build:portable
+npm run verify:portable
+```
+
+El resultado es `dist/Bloque-Vivo-Portable.html`: contiene el JavaScript y CSS del juego dentro del propio HTML y no necesita Node.js, npm ni un servidor para abrirse. Puedes abrirlo con doble clic en un navegador moderno.
+
+**Nota sobre el guardado:** los navegadores no gestionan de forma idéntica el almacenamiento local de páginas abiertas mediante `file://`. Para la opción más fiable de guardado automático, utiliza `Play-Bloque-Vivo.bat`, que abre la versión web mediante un servidor local.
 
 ## Estado
 
 Prototipo 0.5 en desarrollo. Los cambios de mejora se preparan en ramas y Pull Requests para poder revisarlos antes de integrarlos en `main`.
 
-
 ## Integración continua
 
-GitHub Actions ejecuta automáticamente la compilación de producción al actualizar las ramas de trabajo y al abrir o actualizar Pull Requests hacia `main`. La comprobación instala las dependencias con Node.js 22 y ejecuta `npm run build` (TypeScript y Vite). El resultado aparece en la pestaña **Actions** del repositorio y en la Pull Request.
+GitHub Actions ejecuta la compilación de producción con Node.js 22. También genera y comprueba el HTML portátil para detectar si quedan referencias a JavaScript o CSS externos. El resultado aparece en la pestaña **Actions** del repositorio y en la Pull Request.
