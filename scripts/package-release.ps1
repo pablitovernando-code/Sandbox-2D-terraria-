@@ -10,7 +10,6 @@ $dist = Join-Path $projectRoot "dist"
 $releaseDir = Join-Path $projectRoot "release"
 $package = Join-Path $releaseDir "Bloque-Vivo"
 $zipPath = Join-Path $releaseDir "Bloque-Vivo-$ReleaseVersion-Windows.zip"
-$portablePath = Join-Path $releaseDir "Bloque-Vivo-$ReleaseVersion-Portable.html"
 
 if (-not (Test-Path -LiteralPath (Join-Path $dist "index.html") -PathType Leaf)) {
   throw "No existe dist/index.html. Compila el proyecto antes de empaquetar."
@@ -24,7 +23,9 @@ if (Test-Path -LiteralPath $package) {
   Remove-Item -LiteralPath $package -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $package | Out-Null
-Copy-Item -Path (Join-Path $dist "*") -Destination $package -Recurse -Force
+Get-ChildItem -LiteralPath $dist -Force | Where-Object { $_.Name -ne "Bloque-Vivo-Portable.html" } | ForEach-Object {
+  Copy-Item -LiteralPath $_.FullName -Destination $package -Recurse -Force
+}
 
 @'
 BLOQUE VIVO
@@ -191,7 +192,6 @@ if ($launcherParseErrors.Count -gt 0) {
   throw "El launcher PowerShell generado contiene errores de sintaxis: $parseDetails"
 }
 
-Copy-Item (Join-Path $dist "Bloque-Vivo-Portable.html") $portablePath -Force
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zipPath -Force
 
@@ -202,7 +202,6 @@ try {
   $entries = @($archive.Entries | ForEach-Object FullName)
   $requiredEntries = @(
     "index.html",
-    "Bloque-Vivo-Portable.html",
     "LEEME.txt",
     "Play-Bloque-Vivo.bat",
     "Start-BloqueVivo.ps1"
@@ -227,29 +226,12 @@ try {
     }
   }
 
-  $portableEntry = $archive.GetEntry("Bloque-Vivo-Portable.html")
-  $portableReader = [IO.StreamReader]::new($portableEntry.Open())
-  try { $portableText = $portableReader.ReadToEnd() } finally { $portableReader.Dispose() }
-  if ($portableText -match '<script\b[^>]*\bsrc\s*=') {
-    throw "El HTML portátil todavía contiene scripts externos."
-  }
-  if ($portableText -match '<link\b[^>]*\bhref=["'']https?://') {
-    throw "El HTML portátil todavía contiene enlaces externos."
-  }
-  if ($portableText -match '@import\s+(?:url\(\s*)?["'']?https?://|url\(\s*["'']?https?://') {
-    throw "El CSS del HTML portátil todavía contiene recursos remotos."
-  }
 } finally {
   $archive.Dispose()
 }
 
 $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-$portableHash = (Get-FileHash $portablePath -Algorithm SHA256).Hash.ToLowerInvariant()
-@(
-  "$zipHash  $(Split-Path $zipPath -Leaf)"
-  "$portableHash  $(Split-Path $portablePath -Leaf)"
-) | Set-Content -Encoding ascii (Join-Path $releaseDir "SHA256SUMS.txt")
+"$zipHash  $(Split-Path $zipPath -Leaf)" | Set-Content -Encoding ascii (Join-Path $releaseDir "SHA256SUMS.txt")
 
 Write-Host "Paquete verificado: $zipPath"
-Write-Host "HTML portátil separado: $portablePath"
 Write-Host "Manifiesto SHA-256: $(Join-Path $releaseDir 'SHA256SUMS.txt')"
