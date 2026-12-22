@@ -27,10 +27,8 @@ jobs:
       RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
     steps:
       - name: Validate release version
-        env:
-          RELEASE_VERSION: ${{ env.RELEASE_VERSION }}
         run: |
-          if [[ ! "$RELEASE_VERSION" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+          if [[ ! "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
             echo "::error::La versión debe tener formato vMAJOR.MINOR.PATCH, por ejemplo v0.5.0."
             exit 1
           fi
@@ -147,7 +145,7 @@ jobs:
                   if ($null -eq $headerLine -or $headerLine.Length -eq 0) { break }
                 }
 
-                $parts = $requestLine.Split(" ", 3)
+                $parts = $requestLine -split ' ', 3
                 if ($parts.Length -lt 2 -or $parts[0] -ne "GET") {
                   $body = [Text.Encoding]::UTF8.GetBytes("Método no permitido.")
                   Send-HttpResponse $stream 405 "Method Not Allowed" "text/plain; charset=utf-8" $body
