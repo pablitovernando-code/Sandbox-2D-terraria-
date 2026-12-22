@@ -1,0 +1,117 @@
+name: Release Bloque Vivo
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bloque-vivo-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish Windows-ready package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Assemble release package
+        shell: pwsh
+        run: |
+          $package = "release/Bloque-Vivo"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item -Path "dist/*" -Destination $package -Recurse -Force
+
+          @'
+          BLOQUE VIVO
+
+          COMO JUGAR EN WINDOWS
+          1. Extrae todo el contenido del ZIP en una carpeta.
+          2. Haz doble clic en Play-Bloque-Vivo.bat.
+          3. Se abrirá el juego en tu navegador en http://localhost:4173.
+
+          No necesitas instalar Node.js ni npm.
+
+          Si Windows muestra una advertencia, comprueba que has descargado el ZIP
+          desde la sección Releases del repositorio oficial.
+          Para cerrar el servidor, cierra la ventana de PowerShell que se abre.
+          '@ | Set-Content -Encoding utf8 "$package/LEEME.txt"
+
+          @'
+          @echo off
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Start-BloqueVivo.ps1"
+          '@ | Set-Content -Encoding ascii "$package/Play-Bloque-Vivo.bat"
+
+          @'
+          $ErrorActionPreference = "Stop"
+          $root = $PSScriptRoot
+          $listener = [System.Net.HttpListener]::new()
+          $listener.Prefixes.Add("http://localhost:4173/")
+          try {
+            $listener.Start()
+            Start-Process "http://localhost:4173/"
+            Write-Host "Bloque Vivo esta funcionando en http://localhost:4173/"
+            Write-Host "Cierra esta ventana para detener el juego."
+            while ($listener.IsListening) {
+              $context = $listener.GetContext()
+              $relative = [Uri]::UnescapeDataString($context.Request.Url.AbsolutePath.TrimStart("/"))
+              if ([string]::IsNullOrWhiteSpace($relative)) { $relative = "index.html" }
+              $candidate = [IO.Path]::GetFullPath((Join-Path $root $relative))
+              if (-not $candidate.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+                $candidate = Join-Path $root "index.html"
+              }
+              $extension = [IO.Path]::GetExtension($candidate).ToLowerInvariant()
+              $mime = switch ($extension) {
+                ".html" { "text/html; charset=utf-8" }
+                ".js" { "text/javascript; charset=utf-8" }
+                ".css" { "text/css; charset=utf-8" }
+                ".json" { "application/json; charset=utf-8" }
+                ".svg" { "image/svg+xml" }
+                ".png" { "image/png" }
+                ".jpg" { "image/jpeg" }
+                ".jpeg" { "image/jpeg" }
+                ".webp" { "image/webp" }
+                ".ico" { "image/x-icon" }
+                ".woff" { "font/woff" }
+                ".woff2" { "font/woff2" }
+                default { "application/octet-stream" }
+              }
+              try {
+                $bytes = [IO.File]::ReadAllBytes($candidate)
+                $context.Response.ContentType = $mime
+                $context.Response.ContentLength64 = $bytes.Length
+                $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+              } finally {
+                $context.Response.OutputStream.Close()
+              }
+            }
+          } finally {
+            $listener.Stop()
+            $listener.Close()
+          }
+          '@ | Set-Content -Encoding utf8 "$package/Start-BloqueVivo.ps1"
+
+          Compress-Archive -Path "$package/*" -DestinationPath "release/Bloque-Vivo-${{ github.ref_name }}-Windows.zip" -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Bloque Vivo ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: release/Bloque-Vivo-${{ github.ref_name }}-Windows.zip
