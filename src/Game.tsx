@@ -167,7 +167,7 @@ function parseGameSave(raw: string): GameState | null {
       if (typeof count === "number" && Number.isFinite(count)) base.inventory[key] = Math.max(0, Math.min(999999, Math.floor(count)));
     }
     base.selected = typeof saved.selected === "number" && Number.isFinite(saved.selected) ? Math.max(0, Math.min(5, Math.floor(saved.selected))) : 0;
-    base.phase = typeof saved.phase === "number" && Number.isFinite(saved.phase) ? saved.phase : base.phase;
+    base.phase = typeof saved.phase === "number" && Number.isFinite(saved.phase) ? ((saved.phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) : base.phase;
     return base;
   } catch {
     return null;
