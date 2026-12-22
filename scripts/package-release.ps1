@@ -177,6 +177,20 @@ try {
 }
 '@ | Set-Content -Encoding utf8 (Join-Path $package "Start-BloqueVivo.ps1")
 
+# Parse the generated launcher with the same PowerShell runtime used by Windows users.
+$launcherPath = Join-Path $package "Start-BloqueVivo.ps1"
+$launcherTokens = $null
+$launcherParseErrors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile(
+  $launcherPath,
+  [ref]$launcherTokens,
+  [ref]$launcherParseErrors
+)
+if ($launcherParseErrors.Count -gt 0) {
+  $parseDetails = ($launcherParseErrors | ForEach-Object { $_.Message }) -join "; "
+  throw "El launcher PowerShell generado contiene errores de sintaxis: $parseDetails"
+}
+
 Copy-Item (Join-Path $dist "Bloque-Vivo-Portable.html") $portablePath -Force
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zipPath -Force
