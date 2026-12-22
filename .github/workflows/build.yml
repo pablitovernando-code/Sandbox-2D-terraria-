@@ -1,5 +1,7 @@
 name: Build Bloque Vivo
 
+# Build both the normal web app and the self-contained HTML artifact.
+
 on:
   push:
     branches:
