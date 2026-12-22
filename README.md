@@ -1,15 +1,18 @@
 # Bloque Vivo — Sandbox 2D
 
-Prototipo web original de exploración, construcción y supervivencia en un mundo de bloques.
+Prototipo web original de exploración y construcción en un mundo de bloques. El objetivo es pulir primero el movimiento, las interacciones y la estabilidad antes de añadir sistemas grandes.
 
-## Primera versión
+## Qué incluye
 
-- Mundo procedural con superficie, cuevas y pequeños bosques.
-- Movimiento, salto, gravedad y cámara lateral.
-- Minería con clic izquierdo y colocación con clic derecho.
-- Inventario, barra rápida y selección de bloques.
-- Guardado local automático en el navegador.
-- Renderizado Canvas 2D, dibujando únicamente los bloques visibles.
+- Mundo procedural con terreno, cuevas, pequeños bosques y vetas de cristal de eco.
+- Movimiento lateral con aceleración, salto, gravedad y cámara suave.
+- Simulación física a pasos fijos para mantener un comportamiento más consistente con distintas tasas de fotogramas.
+- Minería y colocación de bloques dentro del alcance del jugador.
+- Inventario, seis ranuras rápidas y selección con teclado o pantalla táctil.
+- Ciclo visual de día y noche.
+- Controles táctiles y modo de pantalla completa.
+- Guardado local automático y guardado manual en el navegador.
+- Renderizado Canvas 2D sin dependencias gráficas externas.
 
 ## Controles
 
@@ -19,9 +22,16 @@ Prototipo web original de exploración, construcción y supervivencia en un mund
 | Saltar | Espacio o W |
 | Excavar | Clic izquierdo |
 | Colocar bloque | Clic derecho |
-| Seleccionar ranura | 1–5 |
+| Seleccionar ranura | 1–6 |
 | Inventario | E |
 | Pausa | Esc |
+| Pantalla completa | Botón de la interfaz |
+
+En dispositivos táctiles, usa los controles que aparecen sobre el mundo. El botón de acción alterna entre excavar y colocar; selecciona antes el bloque que quieres colocar.
+
+## Guardado
+
+La partida se guarda en el almacenamiento local del navegador. Los datos no se sincronizan automáticamente entre navegadores ni dispositivos. Usa **Guardar** antes de cerrar si quieres forzar un guardado en ese momento.
 
 ## Ejecutar en local
 
@@ -34,8 +44,6 @@ npm run dev
 
 Para compilar: `npm run build`.
 
-La partida se guarda en el almacenamiento local del navegador. La vista previa de desarrollo se está construyendo en Floot; este repositorio conserva el código fuente del prototipo.
-
 ## Estado
 
-Versión 0.5 — demo funcional en desarrollo.
+Prototipo 0.5 en desarrollo. Los cambios de mejora se preparan en ramas y Pull Requests para poder revisarlos antes de integrarlos en `main`.

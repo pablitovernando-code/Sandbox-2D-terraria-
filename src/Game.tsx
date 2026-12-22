@@ -8,6 +8,9 @@ const WORLD_H = 84;
 const VIEW_W = 960;
 const VIEW_H = 540;
 const SAVE_KEY = "sandbox-2d-save-v1";
+const FIXED_STEP = 1 / 60;
+const MAX_FRAME_DELTA = 0.15;
+const MAX_STEPS_PER_FRAME = 8;
 
 type Inventory = { dirt: number; stone: number; wood: number; grass: number; crystal: number };
 type Player = { x: number; y: number; vx: number; vy: number; w: number; h: number; grounded: boolean; facing: number; coyoteTime: number; jumpBuffer: number };
@@ -331,6 +334,7 @@ export function Game() {
 
   useEffect(() => {
     pausedRef.current = paused;
+    if (paused) keysRef.current.clear();
   }, [paused]);
 
   useEffect(() => () => {
@@ -382,15 +386,23 @@ export function Game() {
 
   const resetWorld = useCallback(() => {
     const fresh = createGame();
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    keysRef.current.clear();
+    pausedRef.current = false;
     gameRef.current = fresh;
     setWorldSeed(fresh.seed);
     setInventory({ ...fresh.inventory });
     setSelected(0);
     setPaused(false);
     setShowInventory(false);
+    setShowHelp(false);
+    setTouchBuildMode(false);
     setReadout({ depth: 0, height: Math.max(0, WORLD_H - Math.floor(fresh.player.y / TILE)) });
     try { localStorage.removeItem(SAVE_KEY); } catch { /* Storage can be disabled by the browser. */ }
-    flashNotice("Nuevo mundo preparado");
+    flashNotice(saveGame(fresh) ? "Nuevo mundo preparado" : "Mundo nuevo · guardado no disponible");
   }, [flashNotice]);
 
   useEffect(() => {
@@ -410,61 +422,76 @@ export function Game() {
     ctx.imageSmoothingEnabled = false;
     let frame = 0;
     let previous = 0;
+    let accumulator = 0;
     let lastHudUpdate = 0;
     let lastHudDepth = -1;
     let lastHudHeight = -1;
     const loop = (now: number) => {
       const current = gameRef.current;
       if (!current) return;
-      const dt = Math.min(0.032, previous ? (now - previous) / 1000 : 0.016);
+      const elapsed = previous ? Math.max(0, (now - previous) / 1000) : FIXED_STEP;
+      const frameDt = Math.min(MAX_FRAME_DELTA, elapsed);
       previous = now;
-      if (!pausedRef.current) {
-        current.animationTime += dt;
-        const p = current.player;
-        const keys = keysRef.current;
-        const horizontal = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
-        const targetVelocity = horizontal * 190;
-        if (horizontal !== 0) {
-          p.vx += Math.max(-1100 * dt, Math.min(1100 * dt, targetVelocity - p.vx));
-        } else {
-          p.vx = p.vx > 0 ? Math.max(0, p.vx - 1400 * dt) : Math.min(0, p.vx + 1400 * dt);
-        }
-        if (horizontal) p.facing = horizontal;
-        p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
-        p.coyoteTime = p.grounded ? 0.13 : Math.max(0, p.coyoteTime - dt);
-        if (p.jumpBuffer > 0 && (p.grounded || p.coyoteTime > 0)) {
-          p.vy = -345;
-          p.grounded = false;
-          p.coyoteTime = 0;
-          p.jumpBuffer = 0;
-        }
-        const oldX = p.x;
-        p.x += p.vx * dt;
-        if (collides(current, p.x, p.y)) {
-          p.x = oldX;
-          p.vx = 0;
-        }
-        p.vy = Math.min(620, p.vy + 820 * dt);
-        const oldY = p.y;
-        p.y += p.vy * dt;
-        p.grounded = false;
-        if (collides(current, p.x, p.y)) {
-          if (p.vy > 0) {
-            p.y = Math.floor((p.y + p.h) / TILE) * TILE - p.h;
-            p.grounded = true;
-          } else if (p.vy < 0) {
-            p.y = Math.floor(p.y / TILE + 1) * TILE;
+
+      if (pausedRef.current) {
+        accumulator = 0;
+      } else {
+        accumulator += frameDt;
+        let steps = 0;
+        while (accumulator >= FIXED_STEP && steps < MAX_STEPS_PER_FRAME) {
+          const dt = FIXED_STEP;
+          const p = current.player;
+          const keys = keysRef.current;
+          const horizontal = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+          const targetVelocity = horizontal * 190;
+          if (horizontal !== 0) {
+            p.vx += Math.max(-1100 * dt, Math.min(1100 * dt, targetVelocity - p.vx));
+          } else {
+            p.vx = p.vx > 0 ? Math.max(0, p.vx - 1400 * dt) : Math.min(0, p.vx + 1400 * dt);
           }
-          p.vy = 0;
+          if (horizontal) p.facing = horizontal;
+          p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+          p.coyoteTime = p.grounded ? 0.13 : Math.max(0, p.coyoteTime - dt);
+          if (p.jumpBuffer > 0 && (p.grounded || p.coyoteTime > 0)) {
+            p.vy = -345;
+            p.grounded = false;
+            p.coyoteTime = 0;
+            p.jumpBuffer = 0;
+          }
+          const oldX = p.x;
+          p.x += p.vx * dt;
+          if (collides(current, p.x, p.y)) {
+            p.x = oldX;
+            p.vx = 0;
+          }
+          p.vy = Math.min(620, p.vy + 820 * dt);
+          const oldY = p.y;
+          p.y += p.vy * dt;
+          p.grounded = false;
+          if (collides(current, p.x, p.y)) {
+            if (p.vy > 0) {
+              p.y = Math.floor((p.y + p.h) / TILE) * TILE - p.h;
+              p.grounded = true;
+            } else if (p.vy < 0) {
+              p.y = Math.floor(p.y / TILE + 1) * TILE;
+            }
+            p.vy = 0;
+          }
+          if (p.y > WORLD_H * TILE) {
+            p.x = 9 * TILE;
+            p.y = current.surface[9] * TILE - p.h;
+            p.vy = 0;
+          }
+          if (Math.abs(p.y - oldY) < 0.1 && p.vy === 0) p.grounded = collides(current, p.x, p.y + 2);
+          current.animationTime += dt;
+          current.phase += dt * 0.035;
+          if (Date.now() - current.lastSave > 12000) saveGame(current);
+
+          accumulator -= FIXED_STEP;
+          steps += 1;
         }
-        if (p.y > WORLD_H * TILE) {
-          p.x = 9 * TILE;
-          p.y = current.surface[9] * TILE - p.h;
-          p.vy = 0;
-        }
-        if (Math.abs(p.y - oldY) < 0.1 && p.vy === 0) p.grounded = collides(current, p.x, p.y + 2);
-        current.phase += dt * 0.035;
-        if (Date.now() - current.lastSave > 12000) saveGame(current);
+        // Avoid a spiral of catch-up work after a long browser stall.
+        if (steps === MAX_STEPS_PER_FRAME && accumulator >= FIXED_STEP) accumulator = 0;
       }
       if (now - lastHudUpdate >= 250) {
         const p = current.player;
@@ -478,7 +505,7 @@ export function Game() {
         }
         lastHudUpdate = now;
       }
-      drawWorld(ctx, current, pausedRef.current, dt);
+      drawWorld(ctx, current, pausedRef.current, frameDt);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
@@ -504,6 +531,7 @@ export function Game() {
         if (index >= 0 && index < slotItems.length) {
           setSelected(index);
           if (gameRef.current) gameRef.current.selected = index;
+          queueSave();
         }
       }
     };
@@ -532,10 +560,11 @@ export function Game() {
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [queueSave]);
 
   const getPointer = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { x: -100, y: -100 };
     const scale = Math.min(rect.width / VIEW_W, rect.height / VIEW_H);
     const renderedWidth = VIEW_W * scale;
     const renderedHeight = VIEW_H * scale;
@@ -553,6 +582,7 @@ export function Game() {
   };
 
   const onCanvasDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (event.button !== 0 && event.button !== 2) return;
     const game = gameRef.current;
     if (!game || paused) return;
     event.preventDefault();
@@ -613,6 +643,7 @@ export function Game() {
   const chooseSlot = (index: number) => {
     setSelected(index);
     if (gameRef.current) gameRef.current.selected = index;
+    queueSave();
   };
 
   const activeSlot = slotItems[selected];
@@ -641,7 +672,7 @@ export function Game() {
       <section className={styles.gamePanel}>
         <div className={styles.panelTop}>
           <div className={styles.panelTitle}><span className={styles.pulseMark}>◆</span> EXPLORANDO <span className={styles.panelDivider}>/</span> BOSQUE ANTIGUO</div>
-          <div className={styles.readouts}><span>CAPA <b>{readout.depth > 8 ? "SUBSUELO" : "SUPERFICIE"}</b></span><i /> <span>ALTURA <b>{readout.height} m</b></span></div>
+          <div className={styles.readouts}><span>CAPA <b>{readout.depth > 8 ? "SUBSUELO" : "SUPERFICIE"}</b></span><i /> <span>ALTURA <b>{readout.height} bloques</b></span></div>
         </div>
         <div className={styles.canvasWrap}>
           <canvas ref={canvasRef} width={VIEW_W} height={VIEW_H} className={styles.canvas} tabIndex={0} onPointerMove={onCanvasMove} onPointerDown={onCanvasDown} onContextMenu={(event) => event.preventDefault()} aria-label="Mundo de juego 2D" />
