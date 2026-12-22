@@ -49,23 +49,33 @@ for (const tag of linkTags) {
   }
 }
 
-const scriptTags = [...html.matchAll(/<script\b[^>]*>\s*<\/script>/gi)].map((match) => match[0]);
-for (const tag of scriptTags) {
-  const src = getAttribute(tag, "src");
+// Process script openings from the end so replacements never invalidate later offsets.
+const scriptOpenings = [...html.matchAll(/<script\b[^>]*>/gi)].reverse();
+for (const match of scriptOpenings) {
+  const openingTag = match[0];
+  const src = getAttribute(openingTag, "src");
   if (!src) continue;
 
+  const start = match.index;
+  const closingStart = html.indexOf("</script>", start + openingTag.length);
+  if (closingStart < 0) throw new Error("Se encontró un script externo sin etiqueta de cierre.");
+
+  const end = closingStart + "</script>".length;
   const scriptPath = resolveLocalAsset(src);
   const js = await readFile(scriptPath, "utf8");
-  const type = getAttribute(tag, "type") || "module";
+  const type = getAttribute(openingTag, "type") || "module";
   if (type !== "module") {
     throw new Error("Tipo de script no compatible con el empaquetado: " + type);
   }
+
   const safeJs = js.replace(/<\/script/gi, "<\\/script");
-  html = html.replace(tag, "<script type=\"module\">\n" + safeJs + "\n</script>");
+  const replacement = "<script type=\"module\">\n" + safeJs + "\n</script>";
+  html = html.slice(0, start) + replacement + html.slice(end);
 }
 
 if (/<script\b[^>]*\bsrc\s*=/i.test(html)) {
-  throw new Error("Quedan scripts externos sin insertar en el HTML.");
+  const remaining = (html.match(/<script\b[^>]*>/gi) || []).join(" | ");
+  throw new Error("Quedan scripts externos sin insertar en el HTML: " + remaining);
 }
 if (/<link\b(?=[^>]*\brel=["'][^"']*stylesheet)[^>]*>/i.test(html)) {
   throw new Error("Quedan hojas de estilos externas sin insertar en el HTML.");
